@@ -1,0 +1,108 @@
+/* Estilos del panel y de las páginas públicas. Se compila con:
+   npm run build  (compila resources/css/app.css a public/app.css) */
+@import "tailwindcss";
+@source "../qr/panel.html";
+@source "../../app/Views";
+@source "../qr/menu-editor.js";
+@source "../qr/menu-excel.js";
+
+/* Fuente Inter servida desde el propio dominio (sin Google Fonts) */
+@font-face {
+  font-family: "Inter"; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url("/fonts/inter-latin.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter"; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url("/fonts/inter-latin-ext.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Fraunces (serifa) para títulos de la tarjeta y del menú */
+@font-face {
+  font-family: "Fraunces"; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url("/fonts/fraunces-latin.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Fraunces"; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url("/fonts/fraunces-latin-ext.woff2") format("woff2-variations");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --animate-pop: pop .18s cubic-bezier(.2, .9, .3, 1.2);
+  --animate-fade: fade .15s ease-out;
+  --animate-pulse-ring: pulse-ring 1.4s ease-out infinite;
+  @keyframes pop { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pulse-ring { 0% { transform: scale(.7); opacity: 1; } 100% { transform: scale(1.35); opacity: 0; } }
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-[#f4f4f6] font-sans text-zinc-900 antialiased dark:bg-[#09090b] dark:text-zinc-100; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-indigo-500; }
+  [hidden] { display: none !important; }
+  input[type=color] { @apply cursor-pointer; }
+  input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+  input[type=color]::-webkit-color-swatch { border: none; border-radius: 6px; }
+}
+
+/* ---------- componentes ---------- */
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium whitespace-nowrap transition select-none disabled:cursor-wait disabled:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0;
+}
+@utility btn-primary {
+  @apply bg-indigo-600 text-white shadow-[inset_0_1px_0_rgb(255_255_255/.18),0_1px_2px_rgb(15_23_42/.25),0_6px_16px_-6px_rgb(79_70_229/.55)] hover:bg-indigo-500 active:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400;
+}
+@utility btn-secondary {
+  @apply border border-zinc-200 bg-white text-zinc-700 shadow-xs hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700;
+}
+@utility btn-ghost {
+  @apply text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white;
+}
+@utility btn-danger {
+  @apply text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/50;
+}
+@utility btn-sm { @apply rounded-md! px-2.5! py-1.5! text-xs! [&_svg]:size-3.5!; }
+@utility btn-icon { @apply size-9 rounded-lg! p-0! [&_svg]:size-[18px]!; }
+
+@utility field {
+  @apply block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900 shadow-xs transition placeholder:text-zinc-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-hidden sm:text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500;
+}
+@utility field-label { @apply mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300; }
+@utility hint { @apply mt-1.5 text-xs text-zinc-500 dark:text-zinc-400; }
+
+@utility card {
+  @apply rounded-2xl bg-white shadow-[0_1px_2px_rgb(16_24_40/.05)] ring-1 ring-zinc-900/[.07] dark:bg-zinc-900 dark:ring-white/[.08];
+}
+@utility badge {
+  @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset [&_svg]:size-3;
+}
+@utility badge-zinc { @apply bg-zinc-50 text-zinc-600 ring-zinc-500/15 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-400/20; }
+@utility badge-indigo { @apply bg-indigo-50 text-indigo-700 ring-indigo-600/15 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-400/25; }
+@utility badge-green { @apply bg-emerald-50 text-emerald-700 ring-emerald-600/15 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-400/25; }
+@utility badge-amber { @apply bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-400/25; }
+@utility badge-teal { @apply bg-teal-50 text-teal-700 ring-teal-600/15 dark:bg-teal-950/60 dark:text-teal-300 dark:ring-teal-400/25; }
+@utility badge-violet { @apply bg-violet-50 text-violet-700 ring-violet-600/15 dark:bg-violet-950/60 dark:text-violet-300 dark:ring-violet-400/25; }
+
+@utility alert-error { @apply flex gap-2 rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-700 ring-1 ring-red-600/10 ring-inset dark:bg-red-950/50 dark:text-red-300 [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0; }
+@utility alert-ok { @apply flex gap-2 rounded-lg bg-emerald-50 px-3 py-2.5 text-sm text-emerald-700 ring-1 ring-emerald-600/10 ring-inset dark:bg-emerald-950/50 dark:text-emerald-300 [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0; }
+
+@utility modal-backdrop {
+  @apply fixed inset-0 z-50 flex animate-fade items-end justify-center bg-zinc-950/50 backdrop-blur-sm sm:items-center sm:p-4;
+}
+@utility modal-panel {
+  @apply relative flex max-h-[94dvh] w-full animate-pop flex-col overflow-hidden rounded-t-[1.5rem] bg-white shadow-2xl ring-1 ring-zinc-900/5 sm:rounded-[1.5rem] dark:bg-zinc-900 dark:ring-white/10;
+}
+@utility tab {
+  @apply inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap text-zinc-500 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white [&_svg]:size-4;
+}
+@utility tab-active { @apply bg-zinc-900 text-white! shadow-sm dark:bg-white dark:text-zinc-900!; }
+@utility dropzone {
+  @apply flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-zinc-300 bg-zinc-50/60 px-4 py-6 text-center text-sm text-zinc-500 transition hover:border-indigo-400 hover:bg-indigo-50/40 dark:border-zinc-700 dark:bg-zinc-800/40 dark:hover:border-indigo-500 dark:hover:bg-indigo-950/30;
+}
