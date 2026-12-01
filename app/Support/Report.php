@@ -37,6 +37,57 @@ class Report
         return gmdate('Y-m', time() - 6 * 3600);
     }
 
+    /**
+     * Entiende el mes como lo diría una persona y lo devuelve como AAAA-MM (null si no se entiende):
+     * «octubre», «oct 2025», «octubre de 2025», «octubre del año pasado», «el mes pasado», «este mes»,
+     * «hace 2 meses», «2025-10», «10/2025». Sin año, es el último octubre que ya empezó.
+     */
+    public static function parseMonth(?string $text, ?string $current = null): ?string
+    {
+        $current ??= self::currentMonth();
+        [$cy, $cm] = array_map('intval', explode('-', $current));
+        $t = strtolower(Util::stripAccents(trim((string) $text)));
+        $t = trim(preg_replace('/[\s.,]+/', ' ', $t));
+        if ($t === '' || strlen($t) > 60) return null;
+        $ok = function (int $y, int $m): ?string {
+            $s = sprintf('%04d-%02d', $y, $m);
+            return preg_match(self::MONTH_RE, $s) ? $s : null;
+        };
+
+        if (preg_match('/^(\d{4})[-\/](\d{1,2})$/', $t, $x)) return $ok((int) $x[1], (int) $x[2]);
+        if (preg_match('/^(\d{1,2})[-\/](\d{4})$/', $t, $x)) return $ok((int) $x[2], (int) $x[1]);
+        if (preg_match('/^(el )?(este mes|mes actual|mes en curso)$/', $t)) return $current;
+        if (preg_match('/^(el )?(mes pasado|mes anterior|pasado)$/', $t)) return self::prevMonth($current);
+        if (preg_match('/^(el )?(mes antepasado|antepasado)$/', $t)) return self::prevMonth(self::prevMonth($current));
+        if (preg_match('/^hace (\d{1,2}|un|uno|dos|tres|cuatro|cinco|seis) mes(es)?$/', $t, $x)) {
+            $n = is_numeric($x[1]) ? (int) $x[1] : ['un' => 1, 'uno' => 1, 'dos' => 2, 'tres' => 3, 'cuatro' => 4, 'cinco' => 5, 'seis' => 6][$x[1]];
+            $m = $current;
+            for ($i = 0; $i < $n; $i++) $m = self::prevMonth($m);
+            return $m;
+        }
+
+        $t = preg_replace('/^(el )?(mes de )?/', '', $t);
+        if (!preg_match('/^([a-z]+)(?: (?:de |del )?(?:(\d{4})|(ano pasado|este ano|pasado)))?$/', $t, $x)) return null;
+        $mo = self::monthNumber($x[1]);
+        if (!$mo) return null;
+        if (!empty($x[2])) return $ok((int) $x[2], $mo);
+        if (($x[3] ?? '') === 'este ano') return $ok($cy, $mo);
+        if (($x[3] ?? '') === 'ano pasado') return $ok($cy - 1, $mo);
+        // «octubre» u «octubre pasado»: el último octubre que ya empezó (en el pasado si se dice «pasado» y es el mes en curso)
+        $y = $mo > $cm || ($mo === $cm && ($x[3] ?? '') === 'pasado') ? $cy - 1 : $cy;
+        return $ok($y, $mo);
+    }
+
+    /** «octubre», «oct», «setiembre» → 10 */
+    private static function monthNumber(string $w): ?int
+    {
+        if ($w === 'setiembre' || $w === 'set') return 9;
+        foreach (self::MONTHS as $i => $name) {
+            if ($w === $name || (strlen($w) >= 3 && str_starts_with($name, $w))) return $i + 1;
+        }
+        return null;
+    }
+
     /** Límites del mes en UTC (00:00 de México = 06:00 UTC) */
     public static function monthRange(string $m): array
     {

@@ -22,6 +22,7 @@ class Limits
         'UPLOAD_LIMITER' => [5, 60],       // subidas de archivos
         'MENU_PHOTO_LIMITER' => [40, 60],  // fotos del menú
         'WRITE_LIMITER' => [60, 60],       // cambios del dueño por código
+        'MCP_LIMITER' => [60, 60],         // consultas al servidor MCP
     ];
 
     public static function allow(string $name, string $key): bool
