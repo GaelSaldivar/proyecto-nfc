@@ -1,6 +1,9 @@
 // Editor del menú digital. Lo usan el panel del administrador y la página del dueño del código.
-//   MenuEditor.mount(elemento, { menu, defaults, saveUrl, photoUrl, availUrl, photoSrc, viewUrl, bar, onSaved, warnUnload })
+//   MenuEditor.mount(elemento, { menu, defaults, saveUrl, photoUrl, availUrl, fromPhotoUrl, photoSrc, viewUrl, bar, onSaved, warnUnload })
 //   availUrl (opcional): marca un platillo agotado o disponible al instante, sin tocar «Guardar menú».
+//   fromPhotoUrl (opcional): muestra «Cargar desde foto». Recibe las fotos (photos[]) y devuelve un borrador
+//     { menu: { sections: [...] }, warnings: [...] } con el mismo formato del menú. No guarda nada: el borrador
+//     se revisa aquí y se publica con «Guardar menú».
 // Devuelve { isDirty() }.
 (function () {
   'use strict';
@@ -86,7 +89,8 @@
     if (opts.menu) markSaved();
     var W = function () { return WORDS[m.mode] || WORDS.menu; };
     var promo = function (pid) { return m.promos.filter(function (p) { return p.id === pid; })[0]; };
-    var pending = null, excelMsg = '', excelBusy = false;   // importación desde Excel
+    var pending = null, excelMsg = '', excelBusy = false;   // importación desde Excel (o borrador de las fotos)
+    var MAX_MENU_PHOTOS = 5, photoBusy = false, photoMsg = '', photoStep = '', photoAbort = null;   // menú desde foto
     var photoSrc = opts.photoSrc || function (id) { return id; };
     var bar = opts.bar || null;
 
@@ -325,17 +329,105 @@
         '<label class="btn btn-primary btn-sm flex-auto cursor-pointer ' + (excelBusy ? 'pointer-events-none opacity-60' : '') + '">' + ic('up') + (excelBusy ? 'Leyendo…' : 'Subir Excel') +
         '<input type="file" data-excel accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" class="sr-only"></label></div></div>';
       if (!pending) return box;
-      var p = pending, w = p.warnings;
+      var p = pending, w = p.warnings, fromPhoto = p.source === 'photo';
+      var total = p.count + ' ' + (p.count === 1 ? W().item : W().items) + ' en ' + p.sections.length + ' secci' + (p.sections.length === 1 ? 'ón' : 'ones');
       return box + '<div class="mb-3 rounded-2xl bg-white p-4 shadow-sm ring-2 ring-indigo-500/60 dark:bg-zinc-900">' +
-        '<p class="flex items-center gap-2 text-sm font-semibold"><span class="text-emerald-600">' + ic('check') + '</span>«' + esc(p.file) + '»: ' + p.count + ' ' + (p.count === 1 ? W().item : W().items) + ' en ' + p.sections.length + ' secci' + (p.sections.length === 1 ? 'ón' : 'ones') + '</p>' +
-        '<ul class="mt-2 grid gap-x-4 gap-y-0.5 text-xs text-zinc-600 sm:grid-cols-2 dark:text-zinc-400">' + p.sections.slice(0, 12).map(function (s) { return '<li class="truncate">· ' + esc(s.name) + ' — ' + s.items.length + '</li>'; }).join('') + (p.sections.length > 12 ? '<li>· y ' + (p.sections.length - 12) + ' más</li>' : '') + '</ul>' +
+        '<p class="flex items-center gap-2 text-sm font-semibold"><span class="text-emerald-600">' + ic('check') + '</span>' + (fromPhoto ? 'Esto salió de ' + esc(p.file) + ': ' : '«' + esc(p.file) + '»: ') + total + '</p>' +
+        (fromPhoto ? draftHtml(p) :
+        '<ul class="mt-2 grid gap-x-4 gap-y-0.5 text-xs text-zinc-600 sm:grid-cols-2 dark:text-zinc-400">' + p.sections.slice(0, 12).map(function (s) { return '<li class="truncate">· ' + esc(s.name) + ' — ' + s.items.length + '</li>'; }).join('') + (p.sections.length > 12 ? '<li>· y ' + (p.sections.length - 12) + ' más</li>' : '') + '</ul>') +
         (w.length ? '<div class="mt-3 rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-800 ring-1 ring-amber-600/15 dark:bg-amber-950/50 dark:text-amber-300"><p class="font-semibold">Revisa ' + (w.length === 1 ? 'este aviso' : 'estos ' + w.length + ' avisos') + ':</p><ul class="mt-1 space-y-0.5">' +
           w.slice(0, 10).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + (w.length > 10 ? '<li>…y ' + (w.length - 10) + ' más.</li>' : '') + '</ul></div>' : '') +
         '<div class="mt-4 flex flex-wrap gap-2">' +
           '<button type="button" data-act="import-replace" class="btn btn-primary btn-sm">' + ic('check') + (n ? 'Reemplazar mis ' + W().items : 'Cargar ' + W().items) + '</button>' +
           (n ? '<button type="button" data-act="import-append" class="btn btn-secondary btn-sm">' + ic('plus') + 'Agregar a lo que ya tengo</button>' : '') +
           '<button type="button" data-act="import-cancel" class="btn btn-ghost btn-sm">Cancelar</button></div>' +
-        '<p class="hint">Si un ' + W().item + ' se llama igual que uno que ya tenía foto, la foto se conserva. Nada se publica hasta que toques «' + W().save + '».</p></div>';
+        '<p class="hint">' + (fromPhoto ? 'La lectura de la foto puede equivocarse: revisa nombres y precios antes de guardar. ' : '') + 'Si un ' + W().item + ' se llama igual que uno que ya tenía foto, la foto se conserva. Nada se publica hasta que toques «' + W().save + '».</p></div>';
+    }
+
+    // ---------- menú desde foto ----------
+    function photoBoxHtml() {
+      if (!opts.fromPhotoUrl) return '';
+      var box = 'mb-3 flex gap-3 rounded-2xl bg-indigo-50 p-4 ring-1 ring-indigo-600/15 dark:bg-indigo-950/30 dark:ring-indigo-400/20';
+      if (photoBusy) {
+        return '<div class="' + box + ' items-center" role="status" aria-live="polite">' +
+          '<span class="size-5 shrink-0 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600 dark:border-indigo-800 dark:border-t-indigo-300" aria-hidden="true"></span>' +
+          '<div class="min-w-0 flex-1"><p data-photo-step class="text-sm font-semibold text-indigo-900 dark:text-indigo-200">' + esc(photoStep) + '</p>' +
+          '<p class="mt-0.5 text-xs text-indigo-800/80 dark:text-indigo-300/80">Puede tardar hasta un minuto. Nada cambia en tu ' + W().the + ' hasta que lo revises.</p></div>' +
+          '<button type="button" data-act="photo-cancel" class="btn btn-secondary btn-sm shrink-0">' + ic('x') + 'Cancelar</button></div>';
+      }
+      return '<div class="' + box + ' flex-col sm:flex-row sm:items-center">' +
+        '<div class="min-w-0 flex-1"><p class="text-sm font-semibold text-indigo-900 dark:text-indigo-200">Cargar desde foto</p>' +
+        '<p class="mt-0.5 text-xs text-indigo-800/80 dark:text-indigo-300/80">Toma una foto de tu ' + W().the + ' impreso (o elige hasta ' + MAX_MENU_PHOTOS + ' si tiene varias hojas) y armamos las secciones, ' + W().items + ' y precios para que los revises.</p>' +
+        (photoMsg ? '<p class="mt-2 flex gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">' + ic('alert', 'size-4 shrink-0') + esc(photoMsg) + '</p>' : '') + '</div>' +
+        '<label class="btn btn-primary btn-sm cursor-pointer sm:shrink-0">' + ic('photo') + 'Cargar desde foto' +
+        '<input type="file" data-menu-photos multiple accept="image/png,image/jpeg,image/webp" class="sr-only"></label></div>';
+    }
+    // Vista previa del borrador: secciones con sus platillos y precios
+    function draftHtml(p) {
+      var priceOf = function (it) {
+        if (it.variants.length) return it.variants.map(function (v) { return v.label + ' ' + money(v.price, m.currency); }).join(' · ');
+        return money(it.price, m.currency) || 'Sin precio';
+      };
+      return '<div class="mt-3 max-h-80 space-y-3 overflow-y-auto rounded-xl bg-zinc-50 p-3 ring-1 ring-zinc-200 dark:bg-zinc-800/40 dark:ring-zinc-700">' + p.sections.map(function (s) {
+        return '<div><p class="text-xs font-semibold text-zinc-800 dark:text-zinc-100">' + esc(s.name) + (s.group ? ' <span class="font-normal text-zinc-500">· ' + esc(s.group) + '</span>' : '') + '</p>' +
+          '<ul class="mt-1 divide-y divide-zinc-200 dark:divide-zinc-700">' + s.items.map(function (it) {
+            var noPrice = !it.variants.length && num(it.price) == null;
+            return '<li class="flex items-start justify-between gap-3 py-1.5 text-xs"><span class="min-w-0"><span class="block font-medium text-zinc-700 dark:text-zinc-200">' + esc(it.name) + '</span>' +
+              (it.description ? '<span class="block text-zinc-500">' + esc(it.description) + '</span>' : '') + '</span>' +
+              '<span class="shrink-0 text-right tabular-nums ' + (noPrice ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-700 dark:text-zinc-200') + '">' + esc(priceOf(it)) + '</span></li>';
+          }).join('') + '</ul></div>';
+      }).join('') + '</div>';
+    }
+    // Convierte la respuesta del servidor en el mismo «pendiente» que usa la importación de Excel
+    function draftFromPhotos(data, n) {
+      var d = (data && (data.menu || data.draft)) || data || {}, tagList = (m.mode === 'catalogo' ? TAGS_CAT : TAGS).map(function (t) { return t[0]; });
+      var str = function (v) { return v == null ? '' : String(v).trim(); };
+      var sections = (Array.isArray(d.sections) ? d.sections : []).map(function (s) {
+        var items = (Array.isArray(s.items) ? s.items : []).map(function (it) {
+          var variants = (Array.isArray(it.variants) ? it.variants : []).map(function (v) { return { label: str(v.label), price: str(v.price) }; }).filter(function (v) { return v.label || v.price; });
+          return { name: str(it.name), description: str(it.description), price: variants.length ? '' : str(it.price), variants: variants,
+            tags: (Array.isArray(it.tags) ? it.tags : []).filter(function (t) { return tagList.indexOf(t) >= 0; }), available: it.available !== false };
+        }).filter(function (it) { return it.name; });
+        return { name: str(s.name) || W().defSec, description: str(s.description), group: str(s.group), items: items };
+      }).filter(function (s) { return s.items.length; });
+      var count = sections.reduce(function (k, s) { return k + s.items.length; }, 0);
+      if (!count) throw new Error('No encontramos ' + W().items + ' en la foto. Prueba con una foto más cerca, derecha y con buena luz.');
+      return { source: 'photo', file: n === 1 ? 'tu foto' : 'tus ' + n + ' fotos', sections: sections, count: count,
+        warnings: (Array.isArray(data && data.warnings) ? data.warnings : []).map(String) };
+    }
+    function setPhotoStep(txt) { photoStep = txt; var el = root.querySelector('[data-photo-step]'); if (el) el.textContent = txt; }
+    async function fromPhotos(files) {
+      if (!files.length || photoBusy) return;
+      if (files.length > MAX_MENU_PHOTOS) { photoMsg = 'Elige hasta ' + MAX_MENU_PHOTOS + ' fotos a la vez.'; render(); return; }
+      var ctrl = new AbortController(), timer = null, n = files.length;
+      photoAbort = ctrl; photoBusy = true; photoMsg = ''; pending = null;
+      photoStep = n === 1 ? 'Preparando la foto…' : 'Preparando ' + n + ' fotos…'; render();
+      try {
+        var fd = new FormData();
+        for (var i = 0; i < n; i++) {
+          var blob = await shrink(files[i], 2000);   // más grande que las fotos de platillos: el texto tiene que leerse
+          if (ctrl.signal.aborted) return;
+          fd.append('photos[]', new File([blob], 'hoja-' + (i + 1) + '.jpg', { type: 'image/jpeg' }));
+        }
+        fd.append('mode', m.mode);
+        var t0 = Date.now(), reading = 'Leyendo tu ' + W().the + '…';
+        setPhotoStep(reading);
+        timer = setInterval(function () { setPhotoStep(reading + ' ' + Math.round((Date.now() - t0) / 1000) + ' s'); }, 1000);
+        var r = await fetch(opts.fromPhotoUrl, { method: 'POST', body: fd, credentials: 'same-origin', signal: ctrl.signal });
+        var data = await r.json().catch(function () { return {}; });
+        if (r.status === 401) throw new Error('Tu sesión terminó. Recarga la página y vuelve a entrar.');
+        if (r.status === 413) throw new Error('Las fotos pesan demasiado. Prueba con menos fotos a la vez.');
+        if (!r.ok) throw new Error(data.error || 'No se pudo leer la foto. Intenta de nuevo.');
+        pending = draftFromPhotos(data, n);
+      } catch (x) {
+        if (!ctrl.signal.aborted) photoMsg = x.message || 'No se pudo leer la foto. Intenta de nuevo.';
+      } finally {
+        clearInterval(timer);
+        if (photoAbort === ctrl) {
+          photoAbort = null; photoBusy = false; render();
+          var rev = root.querySelector('[data-act="import-replace"]'); if (rev) rev.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      }
     }
     var MARKS = new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']', 'g');
     function nm(s) { return String(s || '').normalize('NFD').replace(MARKS, '').toLowerCase().trim(); }
@@ -390,7 +482,7 @@
       var y = window.scrollY;
       root.innerHTML = '<div class="space-y-5">' + generalHtml() + promosHtml() + groupsHtml() +
         '<div><div class="mb-3 flex items-end justify-between gap-3"><div><h3 class="text-sm font-semibold">Secciones y ' + W().items + '</h3><p class="text-xs text-zinc-500">Toca un ' + W().item + ' para editarlo. ' + W().availHint + (opts.availUrl ? ' y se guarda al instante' : '') + '.</p></div></div>' +
-        excelHtml() +
+        photoBoxHtml() + excelHtml() +
         (count() > 6 ? '<label class="mb-3 flex items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-zinc-200 focus-within:ring-2 focus-within:ring-indigo-500 dark:bg-zinc-900 dark:ring-zinc-800"><span class="text-zinc-400">' + ic('search') + '</span>' +
           '<input type="search" data-filter value="' + esc(filterQ) + '" placeholder="Buscar ' + W().item + ' (para editarlo o marcarlo ' + W().soldOut.toLowerCase() + ')" aria-label="Buscar" class="w-full bg-transparent py-2.5 text-sm outline-none"></label>' : '') +
         '<div class="space-y-3" data-secs>' + secsHtml() + '</div></div>' +
@@ -430,8 +522,9 @@
         case 'save': return save();
         case 'excel-dl': excelMsg = ''; downloadExcel(); return;
         case 'import-cancel': pending = null; render(); return;
+        case 'photo-cancel': if (photoAbort) photoAbort.abort(); photoAbort = null; photoBusy = false; photoMsg = ''; render(); return;
         case 'import-replace':
-          if (count() && !confirm('Se reemplazarán los ' + count() + ' ' + W().items + ' actuales por los del Excel. ¿Continuar?')) return;
+          if (count() && !confirm('Se reemplazarán los ' + count() + ' ' + W().items + ' actuales por los ' + (pending.source === 'photo' ? 'de la foto' : 'del Excel') + '. ¿Continuar?')) return;
           applyImport('replace'); break;
         case 'import-append': applyImport('append'); break;
         case 'set': m[b.dataset.k] = b.dataset.v; break;
@@ -490,8 +583,10 @@
       else { var p = slot.split(':'), it = item(p[1], p[2]); if (it) it.photo = id; }
     }
     root.addEventListener('change', async function (e) {
+      if (e.target.matches('[data-menu-photos]')) { var pf = Array.prototype.slice.call(e.target.files || []); e.target.value = ''; fromPhotos(pf); return; }
       if (e.target.matches('[data-excel]')) {
         var xf = e.target.files[0]; if (!xf) return;
+        if (photoBusy) return;
         excelBusy = true; excelMsg = ''; pending = null; render();
         try { var res = await window.MenuExcel.read(xf); res.file = xf.name; pending = res; }
         catch (x) { excelMsg = x.message || 'No se pudo leer el archivo.'; }

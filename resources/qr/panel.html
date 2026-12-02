@@ -1131,6 +1131,7 @@ async function openMenuEditor(q) {
     const ed = MenuEditor.mount($('[data-me]', el), {
       menu: data.menu, defaults: { name: q.card?.name || (q.batch ? '' : q.name) },
       saveUrl: `/api/qrs/${q.code}/menu`, photoUrl: `/api/qrs/${q.code}/menu/photo`, availUrl: `/api/qrs/${q.code}/menu/available`,
+      fromPhotoUrl: `/api/qrs/${q.code}/menu/from-photo`,
       photoSrc: id => `/m/${q.code}/${id}`, viewUrl: shortUrl(q.code), bar: $('[data-me-foot]', el),
       onSaved: d => toast(`${d?.menu?.mode === 'catalogo' ? 'Catálogo guardado' : 'Menú guardado'}: el código ya lo muestra`),
     });
