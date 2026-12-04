@@ -2,18 +2,23 @@
 
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    /**
-     * A basic test example.
-     */
-    public function test_the_application_returns_a_successful_response(): void
+    protected function setUp(): void
     {
-        $response = $this->get('/');
+        parent::setUp();
+        config(['qr.admin_password' => 'contrasena-de-prueba', 'qr.session_secret' => 'secreto-de-prueba', 'qr.local' => true]);
+    }
 
-        $response->assertStatus(200);
+    public function test_la_pantalla_de_entrar_carga(): void
+    {
+        $this->get('http://localhost/login')->assertOk()->assertSee('Entrar al panel');
+    }
+
+    public function test_el_panel_sin_sesion_manda_a_entrar(): void
+    {
+        $this->get('http://localhost/')->assertRedirect('/login');
     }
 }

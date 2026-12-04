@@ -2403,15 +2403,15 @@ function openTrash() {
 const ACT = { entrar: ['key', 'Inicio de sesión'], crear: ['plus', 'Código creado'], lote: ['squares', 'Lote creado'], editar: ['pencil', 'Cambios en el código'],
   contenido: ['link', 'Cambió el contenido'], agotado: ['book', 'Disponibilidad del menú'], contrasena: ['key', 'Contraseña'], bloqueo: ['shield', 'Bloqueo de seguridad'],
   papelera: ['trash', 'Enviado a la papelera'], restaurar: ['refresh', 'Restaurado de la papelera'], borrado: ['trash', 'Borrado para siempre'],
-  cliente: ['users', 'Clientes'], asignar: ['users', 'Cliente asignado'], cobranza: ['cash', 'Cobranza'], pago: ['receipt', 'Pago registrado'], inventario: ['cube', 'Inventario'], resumen: ['list', 'Resumen semanal'], respaldo: ['archive', 'Respaldo'], sesion: ['shield', 'Sesiones del panel'] };
-const ACTOR = { admin: ['Tú', 'badge-indigo'], cliente: ['Cliente', 'badge-violet'], sistema: ['Automático', 'badge-zinc'] };
+  cliente: ['users', 'Clientes'], asignar: ['users', 'Cliente asignado'], cobranza: ['cash', 'Cobranza'], pago: ['receipt', 'Pago registrado'], inventario: ['cube', 'Inventario'], resumen: ['list', 'Resumen semanal'], respaldo: ['archive', 'Respaldo'], sesion: ['shield', 'Sesiones del panel'], consulta: ['chat', 'Consulta del asistente'] };
+const ACTOR = { admin: ['Tú', 'badge-indigo'], cliente: ['Cliente', 'badge-violet'], sistema: ['Automático', 'badge-zinc'], mcp: ['Asistente', 'badge-teal'] };
 function openActivity(o = {}) {
   const st = { actor: '', q: '', code: o.code || '', items: [], more: false, busy: false, seq: 0 };
   const el = openModal('activity', '', 'sm:max-w-3xl');
   const seg = (v, l) => `<button type="button" data-actor="${v}" class="rounded-md px-3 py-1.5 transition ${st.actor === v ? 'bg-white text-zinc-900 shadow-xs dark:bg-zinc-700 dark:text-white' : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'}">${l}</button>`;
-  const shell = () => setPanel('activity', `${mHead('Registro de actividad', 'Quién cambió qué y cuándo: tú, tus clientes desde su página y las tareas automáticas. Se guarda un año.')}
+  const shell = () => setPanel('activity', `${mHead('Registro de actividad', 'Quién cambió qué y cuándo: tú, tus clientes desde su página, las tareas automáticas y el asistente. Se guarda un año.')}
     <div class="flex flex-col gap-2 border-b border-zinc-100 px-5 py-3 sm:flex-row sm:items-center sm:px-6 dark:border-zinc-800">
-      <div data-segs class="inline-flex gap-1 rounded-lg bg-zinc-100 p-1 text-sm font-medium dark:bg-zinc-800">${seg('', 'Todo')}${seg('admin', 'Tú')}${seg('cliente', 'Clientes')}${seg('sistema', 'Automático')}</div>
+      <div data-segs class="inline-flex gap-1 rounded-lg bg-zinc-100 p-1 text-sm font-medium dark:bg-zinc-800">${seg('', 'Todo')}${seg('admin', 'Tú')}${seg('cliente', 'Clientes')}${seg('sistema', 'Automático')}${seg('mcp', 'Asistente')}</div>
       <input type="search" data-q value="${esc(st.q)}" placeholder="Buscar (nombre, código, enlace…)" aria-label="Buscar en la actividad" class="field sm:ml-auto sm:max-w-64">
     </div>
     ${st.code ? `<div class="flex items-center gap-2 px-5 pt-3 text-sm sm:px-6"><span class="text-zinc-500">Solo el código</span><span class="badge badge-indigo font-mono">${esc(st.code)}</span><button type="button" data-allcodes class="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">Ver todos</button></div>` : ''}
@@ -2452,7 +2452,7 @@ function openActivity(o = {}) {
   let timer;
   el.addEventListener('input', e => { if (!e.target.matches('[data-q]')) return; clearTimeout(timer); timer = setTimeout(() => { st.q = e.target.value.trim(); fetchPage(true); }, 300); });
   el.addEventListener('click', e => {
-    const s = e.target.closest('[data-actor]'); if (s) { st.actor = s.dataset.actor; $('[data-segs]', el).innerHTML = seg('', 'Todo') + seg('admin', 'Tú') + seg('cliente', 'Clientes') + seg('sistema', 'Automático'); return fetchPage(true); }
+    const s = e.target.closest('[data-actor]'); if (s) { st.actor = s.dataset.actor; $('[data-segs]', el).innerHTML = seg('', 'Todo') + seg('admin', 'Tú') + seg('cliente', 'Clientes') + seg('sistema', 'Automático') + seg('mcp', 'Asistente'); return fetchPage(true); }
     if (e.target.closest('[data-more]')) return fetchPage(false);
     if (e.target.closest('[data-allcodes]')) { st.code = ''; shell(); return fetchPage(true); }
     const c = e.target.closest('[data-open-code]'); if (c) return openDetail(c.dataset.openCode);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Activity;
 use App\Support\Crypto;
 use App\Support\Limits;
 use App\Support\Util;
@@ -35,10 +36,33 @@ class McpAuth
         if (!Limits::allow('MCP_LIMITER', $key)) return $this->error('Demasiadas consultas seguidas. Espera un minuto.', 429);
 
         $res = $next($req);
+        self::logToolCalls($req);
         $res->headers->set('Cache-Control', 'no-store');
         $res->headers->set('X-Content-Type-Options', 'nosniff');
         $res->headers->set('X-Robots-Tag', 'noindex, nofollow');
         return $res;
+    }
+
+    /**
+     * Cada herramienta que usa el asistente queda en el Registro de actividad (actor «mcp», acción «consulta»),
+     * con su nombre y lo que se le preguntó: «inventario», «enlace_reporte_cliente · cliente: Café Aroma · mes: octubre».
+     * Las demás llamadas del protocolo (initialize, tools/list…) no se anotan.
+     */
+    private static function logToolCalls(Request $req): void
+    {
+        $body = json_decode((string) $req->getContent(), true);
+        if (!is_array($body)) return;
+        $calls = array_is_list($body) ? $body : [$body];   // JSON-RPC admite varias llamadas en un solo envío
+        foreach ($calls as $c) {
+            if (!is_array($c) || ($c['method'] ?? null) !== 'tools/call') continue;
+            $name = is_string($c['params']['name'] ?? null) ? mb_substr($c['params']['name'], 0, 60) : '?';
+            $args = is_array($c['params']['arguments'] ?? null) ? $c['params']['arguments'] : [];
+            $parts = [$name];
+            foreach ($args as $k => $v) {
+                if (is_scalar($v)) $parts[] = mb_substr((string) $k, 0, 30) . ': ' . mb_substr((string) $v, 0, 80);
+            }
+            Activity::log($req, 'mcp', 'consulta', null, implode(' · ', $parts));
+        }
     }
 
     /** La llave existe, es larga y no se reutiliza la del panel ni la de las firmas */

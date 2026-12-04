@@ -71,6 +71,17 @@ class McpTest extends TestCase
             $t->integer('n')->default(0);
             $t->bigInteger('until')->default(0);
         });
+        Schema::create('activity', function (Blueprint $t) {
+            $t->id();
+            $t->string('at', 30);
+            $t->string('actor', 10);
+            $t->string('action', 20);
+            $t->string('code', 40)->nullable();
+            $t->string('detail', 600)->nullable();
+            $t->string('ip', 64)->nullable();
+            $t->string('country', 8)->nullable();
+            $t->string('device', 80)->nullable();
+        });
     }
 
     private function client(string $id, string $name, array $extra = []): void
@@ -253,6 +264,24 @@ class McpTest extends TestCase
     {
         for ($i = 0; $i < 10; $i++) $this->rpc('mala')->assertStatus(401);
         $this->rpc(self::MCP_SECRET)->assertStatus(429);
+    }
+
+    public function test_cada_consulta_queda_en_el_registro_de_actividad(): void
+    {
+        $this->client('abc123def4', 'Café Peñón');
+        $call = fn (string $name, array $args) => ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => $args]];
+
+        $this->rpc(self::MCP_SECRET)->assertOk();   // tools/list: no se anota
+        $this->rpc(self::MCP_SECRET, $call('enlace_reporte_cliente', ['cliente' => 'Café Peñón', 'mes' => 'octubre']))->assertOk();
+        $this->rpc(self::MCP_SECRET, $call('inventario', []))->assertOk();
+        $this->rpc('mala', $call('inventario', []))->assertStatus(401);   // sin llave válida no se anota
+
+        $rows = DB::table('activity')->orderBy('id')->get();
+        $this->assertCount(2, $rows);
+        $this->assertSame(['mcp', 'mcp'], $rows->pluck('actor')->all());
+        $this->assertSame(['consulta', 'consulta'], $rows->pluck('action')->all());
+        $this->assertSame('enlace_reporte_cliente · cliente: Café Peñón · mes: octubre', $rows[0]->detail);
+        $this->assertSame('inventario', $rows[1]->detail);
     }
 
     public function test_http_apagado_si_la_llave_es_la_del_panel_o_corta(): void

@@ -112,7 +112,7 @@ class AdminController extends Controller
         $before = (int) $req->query('before', '0');
         if ($before > 0) $q->where('id', '<', $before);
         $actor = $req->query('actor');
-        if (in_array($actor, ['admin', 'cliente', 'sistema'], true)) $q->where('actor', $actor);
+        if (in_array($actor, ['admin', 'cliente', 'sistema', 'mcp'], true)) $q->where('actor', $actor);
         $code = $req->query('code');
         if (is_string($code) && preg_match(Util::CODE_RE, $code)) $q->where('code', $code);
         $term = mb_substr(trim((string) $req->query('q', '')), 0, 60);

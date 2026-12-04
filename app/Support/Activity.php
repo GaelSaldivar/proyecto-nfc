@@ -5,7 +5,7 @@ namespace App\Support;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-/** Registro de actividad: quién cambió qué y cuándo. actor: 'admin' | 'cliente' | 'sistema'. Si falla, no detiene la petición. */
+/** Registro de actividad: quién cambió qué y cuándo. actor: 'admin' | 'cliente' | 'sistema' | 'mcp' (asistente). Si falla, no detiene la petición. */
 class Activity
 {
     public const DAYS = 365;
