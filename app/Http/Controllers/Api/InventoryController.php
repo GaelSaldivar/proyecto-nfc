@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Support\Activity;
+use App\Support\Inventory;
 use App\Support\Respond;
 use App\Support\Util;
 use Illuminate\Http\Request;
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 /** Inventario de placas, chips NFC y material (existencia = suma de movimientos). */
 class InventoryController extends Controller
 {
-    private const KINDS = ['placa', 'nfc', 'sticker', 'otro'];
+    private const KINDS = Inventory::KINDS;
     private const REASONS = ['entrada' => 1, 'entrega' => -1, 'merma' => -1, 'ajuste' => 0];
 
     private function fields(array $b, array $base = []): array
@@ -42,9 +43,7 @@ class InventoryController extends Controller
 
     public function index()
     {
-        $items = DB::select("SELECT i.*, CAST(COALESCE(SUM(m.qty), 0) AS SIGNED) AS stock, CAST(COALESCE(SUM(CASE WHEN m.reason = 'entrega' THEN -m.qty ELSE 0 END), 0) AS SIGNED) AS delivered
-            FROM inventory_items i LEFT JOIN inventory_moves m ON m.item_id = i.id GROUP BY i.id ORDER BY i.name");
-        foreach ($items as $i) $i->unit_cost = Util::num($i->unit_cost);
+        $items = Inventory::items();
         $moves = DB::select('SELECT m.*, i.name AS item_name, c.name AS client_name FROM inventory_moves m JOIN inventory_items i ON i.id = m.item_id
             LEFT JOIN clients c ON c.id = m.client_id ORDER BY m.id DESC LIMIT 300');
         return Respond::json(['items' => $items, 'moves' => $moves]);
