@@ -1,0 +1,129 @@
+<?php
+
+namespace App\Support;
+
+use Anthropic\Beta\Messages\BetaMessage;
+use Anthropic\Beta\Messages\BetaToolUseBlock;
+use Anthropic\Client;
+use App\Mcp\ToolRunner;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+
+/**
+ * Asistente del panel: contesta preguntas del dueño con Claude, usando las mismas herramientas del servidor MCP
+ * (solo consultas). La conversación vive en el navegador; aquí solo llega el texto de cada turno.
+ */
+class Assistant
+{
+    public const MAX_MESSAGES = 20;     // turnos de la conversación que se mandan cada vez
+    public const MAX_CHARS = 2000;      // largo máximo de cada mensaje
+    private const MAX_ROUNDS = 6;       // vueltas de herramientas por pregunta
+    private const MAX_TOKENS = 16000;
+
+    public static function enabled(): bool
+    {
+        return (string) config('qr.assistant_key') !== '';
+    }
+
+    /**
+     * Valida la conversación que manda el panel: [{role: 'user'|'assistant', content: string}, …], terminando en el usuario.
+     *
+     * @return array{messages?: array, error?: string}
+     */
+    public static function validate(mixed $messages): array
+    {
+        if (!is_array($messages) || !array_is_list($messages) || !$messages) return ['error' => 'Escribe tu pregunta.'];
+        $messages = array_slice($messages, -self::MAX_MESSAGES);
+        $out = [];
+        foreach ($messages as $m) {
+            $role = is_array($m) ? ($m['role'] ?? null) : null;
+            $text = is_array($m) && is_string($m['content'] ?? null) ? trim($m['content']) : '';
+            if (!in_array($role, ['user', 'assistant'], true) || $text === '') return ['error' => 'La conversación no es válida.'];
+            if (mb_strlen($text) > self::MAX_CHARS) return ['error' => 'El mensaje es muy largo (máximo ' . self::MAX_CHARS . ' caracteres).'];
+            $out[] = ['role' => $role, 'content' => $text];
+        }
+        while ($out && $out[0]['role'] !== 'user') array_shift($out);   // la API pide que empiece el usuario
+        if (!$out || end($out)['role'] !== 'user') return ['error' => 'Escribe tu pregunta.'];
+        return ['messages' => $out];
+    }
+
+    /**
+     * Contesta el último mensaje. Cada herramienta que use queda en el Registro de actividad (actor «mcp», acción «consulta»).
+     *
+     * @return array{reply: string, tools: string[]}
+     */
+    public function answer(Request $req, array $messages): array
+    {
+        $tools = ToolRunner::definitions();
+        $used = [];
+        for ($round = 0; $round <= self::MAX_ROUNDS; $round++) {
+            $res = $this->send([
+                'maxTokens' => self::MAX_TOKENS,
+                'model' => (string) config('qr.assistant_model'),
+                'system' => self::system(),
+                'messages' => $messages,
+                'tools' => $tools,
+                'outputConfig' => ['effort' => 'medium'],
+            ]);
+
+            if ($res->stopReason === 'refusal') return ['reply' => 'No puedo ayudarte con eso.', 'tools' => $used];
+            if ($res->stopReason !== 'tool_use') {
+                $reply = self::text($res);
+                if ($res->stopReason === 'max_tokens') $reply .= "\n\n(La respuesta quedó incompleta; pregunta algo más concreto.)";
+                return ['reply' => $reply !== '' ? $reply : 'No tengo una respuesta para eso.', 'tools' => $used];
+            }
+            if ($round === self::MAX_ROUNDS) break;
+
+            // Ejecuta todas las herramientas que pidió y devuelve todos los resultados en un solo mensaje
+            $results = [];
+            foreach ($res->content as $block) {
+                if (!$block instanceof BetaToolUseBlock) continue;
+                $args = is_array($block->input) ? $block->input : [];
+                $r = ToolRunner::run($block->name, $args);
+                Activity::log($req, 'mcp', 'consulta', null, 'Asistente · ' . ToolRunner::describe($block->name, $args));
+                $used[] = $block->name;
+                $results[] = ['type' => 'tool_result', 'toolUseID' => $block->id, 'content' => $r['text'], 'isError' => $r['error']];
+            }
+            $messages[] = ['role' => 'assistant', 'content' => $res->content];   // completo, sin quitar nada
+            $messages[] = ['role' => 'user', 'content' => $results];
+        }
+        return ['reply' => 'No pude terminar la consulta. Intenta preguntarlo de otra forma.', 'tools' => $used];
+    }
+
+    /** Llamada a la API de Claude (en las pruebas se reemplaza por una respuesta fija) */
+    protected function send(array $params): BetaMessage
+    {
+        $client = new Client(apiKey: (string) config('qr.assistant_key'));
+        return $client->beta->messages->create(
+            ...$params,
+            // Si el modelo declina por sus filtros de seguridad, la API reintenta con el modelo de respaldo que ella elija
+            fallbacks: 'default',
+            betas: ['server-side-fallback-2026-07-01'],
+        );
+    }
+
+    private static function text(BetaMessage $res): string
+    {
+        $parts = [];
+        foreach ($res->content as $block) {
+            if ($block->type === 'text') $parts[] = $block->text;
+        }
+        return trim(implode("\n\n", $parts));
+    }
+
+    private static function system(): string
+    {
+        $today = Carbon::now('America/Monterrey')->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY');
+        return <<<TXT
+        Eres el Asistente del panel de un negocio de códigos QR dinámicos y placas NFC. Le contestas al dueño del negocio, en español de México.
+        Hoy es {$today}.
+
+        Reglas:
+        - Solo puedes consultar, con las herramientas que tienes. No puedes crear, cambiar ni borrar nada: si te lo piden, explica en qué sección del panel se hace.
+        - Usa las herramientas para cualquier dato del negocio. Nunca inventes cifras, nombres ni enlaces: si ninguna herramienta da ese dato, dilo con claridad.
+        - Si una herramienta devuelve varios clientes posibles, pregunta cuál.
+        - Contesta breve y directo. Los enlaces van completos, tal como los da la herramienta.
+        - No uses tablas ni encabezados; usa listas cortas con guiones solo cuando ayuden.
+        TXT;
+    }
+}

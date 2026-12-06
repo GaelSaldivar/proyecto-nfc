@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Mcp\ToolRunner;
 use App\Support\Activity;
 use App\Support\Crypto;
 use App\Support\Limits;
@@ -55,13 +56,9 @@ class McpAuth
         $calls = array_is_list($body) ? $body : [$body];   // JSON-RPC admite varias llamadas en un solo envío
         foreach ($calls as $c) {
             if (!is_array($c) || ($c['method'] ?? null) !== 'tools/call') continue;
-            $name = is_string($c['params']['name'] ?? null) ? mb_substr($c['params']['name'], 0, 60) : '?';
+            $name = is_string($c['params']['name'] ?? null) ? $c['params']['name'] : '?';
             $args = is_array($c['params']['arguments'] ?? null) ? $c['params']['arguments'] : [];
-            $parts = [$name];
-            foreach ($args as $k => $v) {
-                if (is_scalar($v)) $parts[] = mb_substr((string) $k, 0, 30) . ': ' . mb_substr((string) $v, 0, 80);
-            }
-            Activity::log($req, 'mcp', 'consulta', null, implode(' · ', $parts));
+            Activity::log($req, 'mcp', 'consulta', null, ToolRunner::describe($name, $args));
         }
     }
 

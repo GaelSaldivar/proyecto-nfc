@@ -34,7 +34,7 @@ class AdminController extends Controller
     public function config()
     {
         return Respond::json(['baseUrl' => config('qr.base_url'), 'stats' => true, 'files' => true, 'batches' => true, 'nfc' => true, 'sessions' => true, 'reviews' => true, 'menus' => true,
-            'clients' => true, 'trash' => true, 'activity' => true, 'backups' => true, 'wifi' => true, 'reports' => true, 'billing' => true, 'inventory' => true, 'portal' => true,
+            'clients' => true, 'trash' => true, 'activity' => true, 'backups' => true, 'wifi' => true, 'reports' => true, 'billing' => true, 'inventory' => true, 'portal' => true, 'assistant' => \App\Support\Assistant::enabled(),
             'trashDays' => Qr::TRASH_DAYS, 'maxFileMb' => Qr::MAX_FILE_MB, 'user' => config('qr.admin_user'),
             'vendor' => ['qrcode' => config('qr.vendor.qrcode'), 'jspdf' => config('qr.vendor.jspdf'), 'menuEditor' => Html::version('menu-editor.js')]]);
     }
