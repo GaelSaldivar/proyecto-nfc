@@ -23,6 +23,7 @@ class Limits
         'MENU_PHOTO_LIMITER' => [40, 60],  // fotos del menú
         'WRITE_LIMITER' => [60, 60],       // cambios del dueño por código
         'MCP_LIMITER' => [60, 60],         // consultas al servidor MCP
+        'ASSISTANT_LIMITER' => [20, 60],   // preguntas al Asistente del panel
     ];
 
     public static function allow(string $name, string $key): bool

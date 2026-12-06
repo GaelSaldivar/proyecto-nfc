@@ -134,6 +134,22 @@ La llave es como una contraseña: guárdala en el gestor de contraseñas del equ
 4. Agrégala a `$tools` en `app/Mcp/Servers/QrServer.php` y a la tabla de arriba.
 5. Pruébala en `tests/Feature/McpTest.php` con `QrServer::tool(TuTool::class, [...])` (ver las pruebas que ya hay).
 
+En cuanto está en `$tools`, también la usa el Asistente del panel (abajo).
+
+### Asistente dentro del panel
+
+La sección **Asistente** del panel es un chat: escribes la pregunta y contesta ahí mismo, usando las mismas
+herramientas del MCP (solo consultas). Por dentro, el servidor le pasa la pregunta a Claude con el SDK oficial
+`anthropic-ai/sdk`, ejecuta las herramientas que Claude pida y le devuelve los resultados (`app/Support/Assistant.php`,
+`app/Mcp/ToolRunner.php`, ruta `POST /api/assistant`, solo con sesión del panel).
+
+1. Crea una llave en [console.anthropic.com](https://console.anthropic.com) → Settings → API Keys.
+2. Ponla en `.env` como `ANTHROPIC_API_KEY=` (opcional: `ASSISTANT_MODEL=`, por omisión `claude-opus-5-5`) y recarga el panel.
+
+Sin llave, la sección dice que el Asistente está apagado y el resto del panel funciona igual. La conversación vive
+solo en la pestaña del navegador (no se guarda); cada herramienta que usa queda en el Registro de actividad como
+«Asistente · …». Cada pregunta se cobra en tu cuenta de Claude según los tokens que use.
+
 ## Comandos
 
 ```bash
