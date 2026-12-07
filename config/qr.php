@@ -20,6 +20,11 @@ return [
     'assistant_key' => env('ANTHROPIC_API_KEY', ''),
     'assistant_model' => env('ASSISTANT_MODEL', 'claude-opus-5-5') ?: 'claude-opus-5-5',
 
+    // Menú desde foto: la misma llave ANTHROPIC_API_KEY. Sin ella el botón «Cargar desde foto» responde que está apagado.
+    // MENU_PHOTO_DAILY = lecturas por código al día (cada lectura cuesta; ver el detalle en el Registro de actividad).
+    'menu_photo_model' => env('MENU_PHOTO_MODEL', 'claude-opus-5-5') ?: 'claude-opus-5-5',
+    'menu_photo_daily' => max(1, (int) env('MENU_PHOTO_DAILY', 10)),
+
     // true en tu computadora: permite http y relaja la comprobación de origen para localhost
     'local' => (bool) env('QR_LOCAL', false),
 
