@@ -24,6 +24,7 @@ class Limits
         'WRITE_LIMITER' => [60, 60],       // cambios del dueño por código
         'MCP_LIMITER' => [60, 60],         // consultas al servidor MCP
         'ASSISTANT_LIMITER' => [20, 60],   // preguntas al Asistente del panel
+        'MENU_AI_LIMITER' => [3, 60],      // lecturas de «Menú desde foto» por código (cada una llama a la IA)
     ];
 
     public static function allow(string $name, string $key): bool
@@ -65,7 +66,8 @@ class Limits
     /** Suma 1 al contador de la clave y devuelve el nuevo valor (p. ej. fotos del día) */
     public static function increment(string $key): int
     {
-        DB::statement('INSERT INTO login_attempts (ip, n, `until`) VALUES (?, 1, 0) ON DUPLICATE KEY UPDATE n = n + 1', [$key]);
+        // upsert funciona igual en MySQL y en SQLite (pruebas)
+        DB::table('login_attempts')->upsert([['ip' => $key, 'n' => 1, 'until' => 0]], ['ip'], ['n' => DB::raw('login_attempts.n + 1')]);
         return (int) DB::table('login_attempts')->where('ip', $key)->value('n');
     }
 }
