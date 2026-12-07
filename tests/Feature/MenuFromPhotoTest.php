@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Anthropic\Beta\Messages\BetaMessage;
 use App\Http\Controllers\PortalController;
+use App\Support\AdminSession;
 use App\Support\Crypto;
 use App\Support\MenuFromPhoto;
 use App\Support\Util;
@@ -22,7 +23,7 @@ class MenuFromPhotoTest extends TestCase
     {
         parent::setUp();
         config(['qr.assistant_key' => 'llave-de-prueba', 'qr.menu_photo_model' => 'claude-opus-5-5', 'qr.menu_photo_daily' => 10,
-            'qr.session_secret' => str_repeat('s', 64), 'qr.local' => true]);
+            'qr.session_secret' => str_repeat('s', 64), 'qr.admin_password' => 'clave-de-prueba', 'qr.local' => true]);
         // las mismas columnas que usa el código (la migración real es solo para MySQL)
         Schema::create('clients', function (Blueprint $t) {
             $t->string('id', 20)->primary();
@@ -50,6 +51,16 @@ class MenuFromPhotoTest extends TestCase
             $t->string('ip', 120)->primary();
             $t->integer('n')->default(0);
             $t->bigInteger('until')->default(0);
+        });
+        Schema::create('admin_sessions', function (Blueprint $t) {
+            $t->string('id', 64)->primary();
+            $t->bigInteger('created');
+            $t->bigInteger('last_seen');
+            $t->bigInteger('expires');
+            $t->string('ip', 64)->nullable();
+            $t->string('country', 8)->nullable();
+            $t->string('ua', 300)->nullable();
+            $t->string('pw_fp', 64)->nullable();
         });
         Schema::create('activity', function (Blueprint $t) {
             $t->id();
@@ -160,6 +171,16 @@ class MenuFromPhotoTest extends TestCase
         DB::table('qrs')->where('code', 'MENU1')->update(['perms' => json_encode(['menu' => false])]);
         $this->client('MENU1', [self::photo()])->assertStatus(403);
         $this->assertSame([], $this->fake->sent);
+    }
+
+    /** Con la seguridad real del panel (sesión + Origin): la subida de fotos no se rechaza por no ser JSON */
+    public function test_panel_upload_passes_admin_middleware(): void
+    {
+        $cookie = AdminSession::create(request());
+        $this->reads(self::MENU);
+        $this->withHeader('Origin', 'http://localhost')->withUnencryptedCookie(AdminSession::COOKIE, $cookie->getValue())
+            ->post('http://localhost/api/qrs/MENU1/menu/from-photo', ['photos' => [self::photo()], 'mode' => 'menu'], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('menu.sections.0.name', 'Tacos');
     }
 
     public function test_disabled_without_api_key(): void

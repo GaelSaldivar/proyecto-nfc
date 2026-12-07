@@ -20,7 +20,7 @@ class AdminAuth
         if (!AdminSession::get($req)) {
             return str_starts_with($p, '/api/') ? Respond::error('Sesión caducada. Recarga la página.', 401) : Respond::redirect('/login');
         }
-        if (in_array($req->method(), ['POST', 'PATCH', 'PUT'], true) && str_starts_with($p, '/api/') && !preg_match('#/(file|photo|cover)$#', $p) && $p !== '/api/designs') {
+        if (in_array($req->method(), ['POST', 'PATCH', 'PUT'], true) && str_starts_with($p, '/api/') && !preg_match('#/(file|photo|cover|from-photo)$#', $p) && $p !== '/api/designs') {
             $ct = strtolower(trim(explode(';', (string) $req->headers->get('Content-Type'))[0]));
             if ($ct !== 'application/json') return Respond::error('Tipo de contenido no admitido', 415);
         }
