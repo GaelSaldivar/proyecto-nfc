@@ -7,7 +7,9 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "anthropic-ai/sdk": "1.17",
         "laravel/framework": "^13.17",
+        "laravel/mcp": "^1.3",
         "laravel/tinker": "^3.0"
     },
     "require-dev": {
@@ -79,6 +81,9 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "platform": {
+            "php": "8.3.0"
         }
     },
     "minimum-stability": "stable",

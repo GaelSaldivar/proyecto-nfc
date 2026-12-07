@@ -11,6 +11,15 @@ return [
     'admin_password' => env('ADMIN_PASSWORD', ''),
     'session_secret' => env('QR_SESSION_SECRET', ''),
 
+    // Llave del servidor MCP (/mcp, solo consultas). Distinta de ADMIN_PASSWORD y de QR_SESSION_SECRET, de 32 caracteres o más.
+    // Vacía = el MCP está apagado. Cambiarla no afecta al panel ni a los enlaces de reporte.
+    'mcp_secret' => env('MCP_SECRET', ''),
+
+    // Asistente del panel: contesta con Claude usando las mismas herramientas del MCP (solo consultas).
+    // Sin ANTHROPIC_API_KEY el Asistente está apagado; el resto del panel funciona igual.
+    'assistant_key' => env('ANTHROPIC_API_KEY', ''),
+    'assistant_model' => env('ASSISTANT_MODEL', 'claude-opus-5-5') ?: 'claude-opus-5-5',
+
     // true en tu computadora: permite http y relaja la comprobación de origen para localhost
     'local' => (bool) env('QR_LOCAL', false),
 

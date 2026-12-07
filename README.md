@@ -11,7 +11,8 @@ estadísticas se cuenta aparte.
 
 | Pieza | Para qué |
 |---|---|
-| `routes/web.php` | Todas las direcciones del sitio |
+| `routes/web.php` | Todas las direcciones del sitio (menos `/mcp`) |
+| `routes/ai.php`, `app/Mcp` | Asistente MCP: ruta `/mcp`, servidor y herramientas de solo consulta |
 | `app/Http/Controllers` | Lecturas, acceso de clientes, inicio de sesión y API del panel |
 | `app/Support` | Lógica: códigos, tarjeta, menú, Wi-Fi, cobranza, reportes, PDF, respaldos, límites |
 | `app/Views` | Páginas HTML (inicio de sesión, tarjeta, menú, Wi-Fi, reporte, cuenta del cliente) |
@@ -84,6 +85,70 @@ donde tienes abierta la sesión del panel. Como mucho 1 por minuto por IP y cód
   (en Windows: el Programador de tareas ejecutando `php artisan schedule:run` cada minuto). Así corre la tarea diaria
   de las 3:00 (hora de Torreón): papelera, limpieza y respaldo semanal.
 - `php artisan config:cache && php artisan route:cache` después de cada cambio.
+
+## Asistente MCP (consultas con tus palabras)
+
+Un servidor [MCP](https://modelcontextprotocol.io) en `/mcp` para preguntarle al sistema desde un asistente
+(Claude u otro cliente MCP) sin abrir el panel: «mándame el enlace del reporte de octubre de Café Aroma»,
+«¿cuántas placas y chips me quedan?». Está hecho con el paquete oficial `laravel/mcp`.
+
+**Reglas:** solo consulta (ninguna herramienta crea, cambia ni borra nada) y nunca devuelve contraseñas,
+sesiones ni los datos bancarios de las tarjetas digitales. Cada herramienta que usa el asistente queda en el
+Registro de actividad del panel como «Asistente».
+
+### Encenderlo
+
+1. Genera una llave larga: `php -r "echo bin2hex(random_bytes(32));"`
+2. Ponla en `.env` como `MCP_SECRET=` (mínimo 32 caracteres, distinta de `ADMIN_PASSWORD` y de `QR_SESSION_SECRET`).
+   Vacía, el MCP está apagado y responde 503.
+3. `php artisan config:clear`
+
+La llave se manda en cada petición como `Authorization: Bearer <llave>`. Fuera de tu computadora el MCP solo
+funciona por https. Diez llaves equivocadas desde la misma conexión la bloquean 15 minutos, y hay un límite de
+60 consultas por minuto.
+
+### Conectarlo
+
+- **Claude Code** (desde cualquier carpeta):
+  `claude mcp add --transport http qr-dinamicos https://tu-dominio.com/mcp --header "Authorization: Bearer <llave>"`
+- **Otros clientes MCP**: transporte HTTP («Streamable HTTP») a `https://tu-dominio.com/mcp` con el mismo encabezado.
+- **Probarlo en tu computadora**: con el sitio corriendo, `php artisan mcp:inspector mcp` abre el inspector de MCP
+  (necesita Node); ahí agrega el encabezado `Authorization` con tu llave.
+
+La llave es como una contraseña: guárdala en el gestor de contraseñas del equipo, nunca en el repositorio ni en un issue.
+
+### Herramientas
+
+| Herramienta | Qué contesta |
+|---|---|
+| `enlace_reporte_cliente` | Enlace firmado del reporte mensual de un cliente (página y PDF). Entiende «octubre», «el mes pasado», «2026-10»… |
+| `inventario` | Existencia de placas, chips NFC y material, su mínimo y qué hay que reponer |
+
+### Agregar una herramienta
+
+1. Crea la clase en `app/Mcp/Tools` (`php artisan make:mcp-tool NombreTool` te da la base). Ponle `#[Name]`,
+   `#[Description]` en español (el asistente la lee para decidir cuándo usarla), `#[IsReadOnly]` e `#[IsIdempotent]`.
+2. Reutiliza la lógica de `app/Support` (por ejemplo `Tasks::plansWithInfo()`, `Tasks::weeklySummary()`,
+   `Inventory::items()`) en lugar de escribir consultas nuevas.
+3. Devuelve solo lo necesario: nunca `portal_pw`, `edit_pw`, sesiones ni `bankCard`, `bankClabe`, `bankAccount`, `bankHolder`.
+4. Agrégala a `$tools` en `app/Mcp/Servers/QrServer.php` y a la tabla de arriba.
+5. Pruébala en `tests/Feature/McpTest.php` con `QrServer::tool(TuTool::class, [...])` (ver las pruebas que ya hay).
+
+En cuanto está en `$tools`, también la usa el Asistente del panel (abajo).
+
+### Asistente dentro del panel
+
+La sección **Asistente** del panel es un chat: escribes la pregunta y contesta ahí mismo, usando las mismas
+herramientas del MCP (solo consultas). Por dentro, el servidor le pasa la pregunta a Claude con el SDK oficial
+`anthropic-ai/sdk`, ejecuta las herramientas que Claude pida y le devuelve los resultados (`app/Support/Assistant.php`,
+`app/Mcp/ToolRunner.php`, ruta `POST /api/assistant`, solo con sesión del panel).
+
+1. Crea una llave en [console.anthropic.com](https://console.anthropic.com) → Settings → API Keys.
+2. Ponla en `.env` como `ANTHROPIC_API_KEY=` (opcional: `ASSISTANT_MODEL=`, por omisión `claude-opus-5-5`) y recarga el panel.
+
+Sin llave, la sección dice que el Asistente está apagado y el resto del panel funciona igual. La conversación vive
+solo en la pestaña del navegador (no se guarda); cada herramienta que usa queda en el Registro de actividad como
+«Asistente · …». Cada pregunta se cobra en tu cuenta de Claude según los tokens que use.
 
 ## Comandos
 

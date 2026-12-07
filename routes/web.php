@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AdminController;
+use App\Http\Controllers\Api\AssistantController;
 use App\Http\Controllers\Api\BillingController;
 use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\InventoryController;
@@ -101,6 +102,7 @@ Route::middleware(AdminAuth::class)->group(function () use ($code, $id) {
     Route::get('/api/backups/{id}/download', [AdminController::class, 'downloadBackup'])->where('id', '[0-9a-z-]{10,30}');
     Route::delete('/api/backups/{id}', [AdminController::class, 'deleteBackup'])->where('id', '[0-9a-z-]{10,30}');
     Route::get('/api/report-link', [AdminController::class, 'reportLink']);
+    Route::post('/api/assistant', [AssistantController::class, 'ask']);
 
     Route::get('/api/designs', [AdminController::class, 'designs']);
     Route::post('/api/designs', [AdminController::class, 'storeDesign']);

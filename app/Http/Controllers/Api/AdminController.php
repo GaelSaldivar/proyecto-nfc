@@ -34,7 +34,7 @@ class AdminController extends Controller
     public function config()
     {
         return Respond::json(['baseUrl' => config('qr.base_url'), 'stats' => true, 'files' => true, 'batches' => true, 'nfc' => true, 'sessions' => true, 'reviews' => true, 'menus' => true,
-            'clients' => true, 'trash' => true, 'activity' => true, 'backups' => true, 'wifi' => true, 'reports' => true, 'billing' => true, 'inventory' => true, 'portal' => true,
+            'clients' => true, 'trash' => true, 'activity' => true, 'backups' => true, 'wifi' => true, 'reports' => true, 'billing' => true, 'inventory' => true, 'portal' => true, 'assistant' => \App\Support\Assistant::enabled(),
             'trashDays' => Qr::TRASH_DAYS, 'maxFileMb' => Qr::MAX_FILE_MB, 'user' => config('qr.admin_user'),
             'vendor' => ['qrcode' => config('qr.vendor.qrcode'), 'jspdf' => config('qr.vendor.jspdf'), 'menuEditor' => Html::version('menu-editor.js')]]);
     }
@@ -112,7 +112,7 @@ class AdminController extends Controller
         $before = (int) $req->query('before', '0');
         if ($before > 0) $q->where('id', '<', $before);
         $actor = $req->query('actor');
-        if (in_array($actor, ['admin', 'cliente', 'sistema'], true)) $q->where('actor', $actor);
+        if (in_array($actor, ['admin', 'cliente', 'sistema', 'mcp'], true)) $q->where('actor', $actor);
         $code = $req->query('code');
         if (is_string($code) && preg_match(Util::CODE_RE, $code)) $q->where('code', $code);
         $term = mb_substr(trim((string) $req->query('q', '')), 0, 60);
