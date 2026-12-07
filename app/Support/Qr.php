@@ -19,7 +19,7 @@ class Qr
     public const PERM_DEFAULT = ['access' => true, 'kind' => true, 'link' => true, 'file' => true, 'card' => true, 'menu' => true, 'wifi' => true, 'stats' => false, 'password' => true];
     public const KIND_TAB = ['url' => 'enlace', 'file' => 'archivo', 'card' => 'tarjeta', 'menu' => 'menu', 'wifi' => 'wifi'];
     public const TAB_PERM = ['enlace' => 'link', 'archivo' => 'file', 'tarjeta' => 'card', 'menu' => 'menu', 'wifi' => 'wifi'];
-    public const ACTION_TAB = ['/enlace' => 'enlace', '/archivo' => 'archivo', '/tarjeta' => 'tarjeta', '/menu' => 'menu', '/menu/photo' => 'menu', '/menu/disponible' => 'menu', '/wifi' => 'wifi'];
+    public const ACTION_TAB = ['/enlace' => 'enlace', '/archivo' => 'archivo', '/tarjeta' => 'tarjeta', '/menu' => 'menu', '/menu/photo' => 'menu', '/menu/from-photo' => 'menu', '/menu/disponible' => 'menu', '/wifi' => 'wifi'];
     // Columnas del plan unidas a la fila del código (para saber si está suspendido)
     public const PLAN_COLS = 'p.next_due AS plan_next_due, p.grace_days AS plan_grace, p.auto_suspend AS plan_auto, p.active AS plan_active';
 

@@ -738,7 +738,16 @@
       if (mode === 'replace') m.sections = secs;
       else secs.forEach(function (ns) {
         var ex = m.sections.filter(function (s) { return nm(s.name) === nm(ns.name) && (s.group || '') === ns.group; })[0];
-        if (ex) { ex.items = ex.items.concat(ns.items); if (!ex.description) ex.description = ns.description; } else m.sections.push(ns);
+        if (!ex) { m.sections.push(ns); return; }
+        if (!ex.description) ex.description = ns.description;
+        if (pending.source !== 'photo') { ex.items = ex.items.concat(ns.items); return; }
+        // Desde foto: lo que ya está en el menú se queda (foto, disponibilidad); solo se le completa el precio que le falte
+        ns.items.forEach(function (it) {
+          var old = ex.items.filter(function (o) { return nm(o.name) === nm(it.name); })[0];
+          if (!old) { ex.items.push(it); return; }
+          if (old.price == null && !(old.variants || []).length) { old.price = it.price; old.variants = it.variants; }
+          if (!old.description) old.description = it.description;
+        });
       });
       pending = null; openItem = null; collapsed = {};
     }

@@ -40,7 +40,7 @@ Route::any('/cliente/salir', [PortalController::class, 'logout']);
 Route::post('/cliente/contrasena', [PortalController::class, 'password']);
 Route::any('/cliente/{rest}', [PortalController::class, 'other'])->where('rest', '.*');
 Route::any('/editar', [PortalController::class, 'other']);
-Route::any('/editar/{code}/{action?}', [PortalController::class, 'edit'])->where(['code' => $code, 'action' => '[a-z]+(/[a-z]+)?']);
+Route::any('/editar/{code}/{action?}', [PortalController::class, 'edit'])->where(['code' => $code, 'action' => '[a-z]+(/[a-z]+(-[a-z]+)?)?']);
 
 // ---------- 3) Inicio de sesión del administrador ----------
 Route::get('/login', [AuthController::class, 'form']);
@@ -66,6 +66,7 @@ Route::middleware(AdminAuth::class)->group(function () use ($code, $id) {
     Route::match(['GET', 'PUT'], '/api/qrs/{code}/menu', [QrController::class, 'menu'])->where('code', $code);
     Route::patch('/api/qrs/{code}/menu/available', [QrController::class, 'menuAvailable'])->where('code', $code);
     Route::post('/api/qrs/{code}/menu/photo', [QrController::class, 'menuPhoto'])->where('code', $code);
+    Route::post('/api/qrs/{code}/menu/from-photo', [QrController::class, 'menuFromPhoto'])->where('code', $code);
     Route::post('/api/qrs/{code}/file', [QrController::class, 'file'])->where('code', $code);
     Route::put('/api/qrs/{code}/wifi', [QrController::class, 'wifi'])->where('code', $code);
     Route::patch('/api/qrs/{code}', [QrController::class, 'update'])->where('code', $code);

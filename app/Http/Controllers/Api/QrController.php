@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Support\Activity;
 use App\Support\Menu;
+use App\Support\MenuFromPhoto;
 use App\Support\Qr;
 use App\Support\Report;
 use App\Support\Respond;
@@ -241,6 +242,14 @@ class QrController extends Controller
         if (!$qr) return Respond::error('No existe.', 404);
         $r = Qr::saveMenuPhoto($qr, $req->file('photo'));
         return Respond::json($r, isset($r['error']) ? 400 : 200);
+    }
+
+    /** Menú desde foto: devuelve un borrador para revisar en el editor (no guarda nada) */
+    public function menuFromPhoto(Request $req, string $code, MenuFromPhoto $reader)
+    {
+        $qr = Qr::row($code);
+        if (!$qr) return Respond::error('No existe.', 404);
+        return $reader->handle($req, $qr, 'admin');
     }
 
     // ---------- archivo y Wi-Fi ----------
