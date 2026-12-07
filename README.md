@@ -1,11 +1,143 @@
-# QR dinámicos · Laravel + MySQL
+# Skyzo · QR dinámicos y NFC
 
-Imprime un QR (o graba un chip NFC) una vez y cambia a dónde lleva cuando quieras.
+Imprime un QR (o graba un chip NFC) **una sola vez** y cambia a dónde lleva cuando quieras: un enlace, un archivo,
+una tarjeta de presentación, un menú digital o una red Wi-Fi. Incluye un panel para administrar los códigos de varios
+negocios, con estadísticas, cobranza, inventario, reportes mensuales y un asistente que contesta preguntas sobre los datos.
 
-**Cómo funciona:** el QR no contiene tu destino, contiene un enlace corto a este servidor (`https://tu-dominio.com/r/abc123`).
-Al escanearlo, el servidor busca lo que tengas guardado en ese momento (un enlace, un archivo, una tarjeta, un menú o una
-red Wi-Fi) y lo abre. El chip NFC guarda el mismo código con `/n/` (`…/n/abc123`): lleva al mismo destino y en las
-estadísticas se cuenta aparte.
+Hecho con **Laravel 13 + MySQL 8**, **Tailwind CSS v4** y el SDK oficial de **Claude** para las funciones con IA.
+
+![Panel de administración: lista de códigos](docs/capturas/panel-codigos.png)
+
+> Todas las capturas usan datos de ejemplo (negocios, teléfonos y lecturas ficticios).
+
+## Contenido
+
+- [Cómo funciona](#cómo-funciona)
+- [Qué se puede hacer](#qué-se-puede-hacer)
+- [Capturas](#capturas)
+- [Tecnologías](#tecnologías)
+- [Dónde está cada cosa](#dónde-está-cada-cosa)
+- [Instalar en tu computadora](#instalar-en-tu-computadora)
+- [Variables de `.env`](#variables-de-env)
+- [Funciones con IA](#funciones-con-ia)
+- [Asistente MCP](#asistente-mcp-consultas-con-tus-palabras)
+- [Seguridad](#seguridad)
+- [Pruebas](#pruebas)
+- [Publicar en un servidor](#publicar-en-un-servidor)
+- [Comandos](#comandos)
+- [Equipo](#equipo)
+
+## Cómo funciona
+
+El QR no contiene el destino final: contiene un enlace corto a este servidor (`https://tu-dominio.com/r/abc123`).
+Al escanearlo, el servidor busca lo que tenga guardado ese código **en ese momento** y lo abre. Por eso puedes cambiar
+el contenido sin volver a imprimir.
+
+```
+ Teléfono ──escanea──▶ /r/abc123 ──▶ servidor Laravel ──▶ ¿qué tiene guardado «abc123»?
+                                          │                   ├─ enlace     → redirige
+                                          │                   ├─ archivo    → PDF / imagen
+                                          │                   ├─ tarjeta    → página de contacto + vCard
+                                          ▼                   ├─ menú       → menú digital
+                                   cuenta la lectura          └─ Wi-Fi      → nombre y contraseña de la red
+                                   (día, hora, dispositivo, QR o NFC)
+```
+
+El chip NFC guarda el mismo código con `/n/` (`…/n/abc123`): lleva al mismo destino y en las estadísticas se cuenta aparte.
+
+## Qué se puede hacer
+
+**Códigos**
+- QR sueltos o **por lotes** (para imprimir muchos y asignarlos después).
+- Contenido de **enlace**, **archivo** (PDF, PNG, JPG, WebP), **tarjeta digital**, **menú o catálogo** y **Wi-Fi**.
+- Diseño del QR (colores y logo), descarga PNG/SVG, **hojas para imprimir en PDF** y grabado de chips NFC.
+- **Placas** de 10 × 15 cm con tus propios diseños: el PDF sale con los QR puestos y listo para imprimir a tamaño real.
+
+**Menú digital**
+- Editor de secciones y platillos con fotos, precios, tamaños, etiquetas (picante, vegetariano, más vendido…),
+  horarios por turno, promociones por día y platillos agotados.
+- Importar y exportar el menú en **Excel**.
+- **Cargar desde foto**: tomas una foto del menú impreso y la IA arma el borrador (ver [Funciones con IA](#funciones-con-ia)).
+
+**Negocios (clientes)**
+- Cada negocio con sus códigos, contacto y **reporte mensual** (página y PDF con enlace firmado).
+- **Acceso de clientes** en `/cliente`: cada negocio entra con su usuario y contraseña para editar sus propios
+  códigos (solo lo que el administrador le permita) y ver sus estadísticas.
+
+**Administración**
+- **Estadísticas** por código: lecturas por día, hora, dispositivo, sistema y QR vs. NFC.
+- **Cobranza**: planes mensuales o anuales, pagos con folio y recibo, recordatorios por WhatsApp y suspensión
+  automática con días de gracia.
+- **Inventario** de placas, chips NFC y stickers: entradas, entregas a clientes, merma y aviso de «hay que reponer».
+- **Resumen** en el panel: clientes en riesgo (30 días sin lecturas), cobros próximos y vencidos, inventario bajo.
+- **Registro de actividad**, **papelera** (30 días), **respaldos** semanales, **generador de enlaces de reseña**
+  de Google Maps y mensajes de WhatsApp listos para enviar.
+- **Asistente** dentro del panel: preguntas con tus palabras sobre inventario y reportes (con IA).
+
+### Qué cuenta como lectura
+
+No se cuentan las vistas previas de enlaces (WhatsApp, Telegram, Facebook…), los robots ni las visitas desde el navegador
+donde tienes abierta la sesión del panel. Como mucho 1 por minuto por IP y código, y 30 por minuto por IP.
+El servidor no conoce el país ni la ciudad de quien escanea, así que esas columnas quedan vacías; día, hora,
+dispositivo, sistema y QR/NFC sí se guardan.
+
+## Capturas
+
+### Entrar al panel
+
+Solo con usuario y contraseña. El sitio no envía correos.
+
+![Inicio de sesión del panel](docs/capturas/login.png)
+
+### Estadísticas de un código
+
+![Estadísticas de los últimos 30 días](docs/capturas/panel-estadisticas.png)
+
+### Editores de contenido
+
+| Menú digital | Tarjeta de presentación |
+|---|---|
+| ![Editor del menú](docs/capturas/panel-editor-menu.png) | ![Editor de la tarjeta](docs/capturas/panel-editor-tarjeta.png) |
+
+### Lo que ve quien escanea
+
+| Menú | Tarjeta | Wi-Fi |
+|---|---|---|
+| <img src="docs/capturas/publico-menu.png" alt="Menú digital en el teléfono" width="260"> | <img src="docs/capturas/publico-tarjeta.png" alt="Tarjeta digital en el teléfono" width="260"> | <img src="docs/capturas/publico-wifi.png" alt="Red Wi-Fi en el teléfono" width="260"> |
+
+### Clientes y reporte mensual
+
+![Clientes con sus lecturas](docs/capturas/panel-clientes.png)
+
+![Reporte mensual del cliente](docs/capturas/reporte-mensual.png)
+
+### Cobranza e inventario
+
+![Planes de cobranza](docs/capturas/panel-cobranza.png)
+
+![Inventario de material](docs/capturas/panel-inventario.png)
+
+### Placas para imprimir
+
+![Diseños de placas de 10 × 15 cm](docs/capturas/panel-placas.png)
+
+### Acceso de clientes y Asistente
+
+| Acceso de clientes (`/cliente`) | Asistente (sin llave configurada) |
+|---|---|
+| <img src="docs/capturas/cliente-entrar.png" alt="Inicio de sesión de clientes" width="300"> | ![Asistente del panel](docs/capturas/panel-asistente.png) |
+
+## Tecnologías
+
+| Parte | Tecnología |
+|---|---|
+| Servidor | PHP 8.3, Laravel 13 |
+| Base de datos | MySQL 8 (`utf8mb4`) |
+| Estilos | Tailwind CSS v4 (compilado a `public/app.css`) |
+| Panel | HTML + JavaScript sin framework (`resources/qr/panel.html`) |
+| IA | [`anthropic-ai/sdk`](https://github.com/anthropics/anthropic-sdk-php) (Claude) y [`laravel/mcp`](https://github.com/laravel/mcp) |
+| PDF | jsPDF (hojas de QR, placas y recibos) |
+| Pruebas | PHPUnit |
 
 ## Dónde está cada cosa
 
@@ -14,18 +146,23 @@ estadísticas se cuenta aparte.
 | `routes/web.php` | Todas las direcciones del sitio (menos `/mcp`) |
 | `routes/ai.php`, `app/Mcp` | Asistente MCP: ruta `/mcp`, servidor y herramientas de solo consulta |
 | `app/Http/Controllers` | Lecturas, acceso de clientes, inicio de sesión y API del panel |
-| `app/Support` | Lógica: códigos, tarjeta, menú, Wi-Fi, cobranza, reportes, PDF, respaldos, límites |
+| `app/Http/Middleware` | Sesión del panel (`AdminAuth`), protección general (`QrGuard`) y llave del MCP (`McpAuth`) |
+| `app/Support` | Lógica: códigos, tarjeta, menú, Wi-Fi, cobranza, reportes, PDF, respaldos, límites, IA |
 | `app/Views` | Páginas HTML (inicio de sesión, tarjeta, menú, Wi-Fi, reporte, cuenta del cliente) |
 | `resources/qr/panel.html` | Panel de administración |
-| `resources/css/app.css` | Estilos con Tailwind CSS v4 (se compilan a `public/app.css` con `npm run build`) |
-| MySQL | Datos · migración `database/migrations/2026_11_26_000000_create_qr_tables.php` |
+| `resources/qr/menu-editor.js`, `menu-excel.js` | Editor del menú e importación/exportación en Excel |
+| `resources/css/app.css` | Estilos con Tailwind CSS v4 (se compilan con `npm run build`) |
+| `database/migrations` | Esquema de MySQL (`2026_11_26_000000_create_qr_tables.php`) |
 | `storage/app/qr` | Archivos: PDF e imágenes de los QR, fotos de tarjetas y menús, diseños de placas, respaldos |
+| `tests` | Pruebas automáticas (PHPUnit) |
 
-## Instalar
+## Instalar en tu computadora
 
 Requisitos: PHP 8.3+ (con `pdo_mysql`, `intl`, `bcmath`, `gd`, `zip`), Composer, MySQL 8 y Node 18+ (solo para recompilar el CSS).
 
 ```bash
+git clone https://github.com/GaelSaldivar/proyecto-nfc.git
+cd proyecto-nfc
 composer install
 cp .env.example .env          # y llénalo (ver abajo)
 php artisan key:generate
@@ -34,46 +171,118 @@ php artisan migrate
 php -d upload_max_filesize=25M -d post_max_size=26M -S 127.0.0.1:8000 -t public scripts/server.php
 ```
 
+Abre `http://127.0.0.1:8000` y entra con el usuario y la contraseña que pusiste en `.env`.
 En tu computadora pon `QR_LOCAL=true` (permite entrar por `http://127.0.0.1`).
 
-### Variables de `.env`
+## Variables de `.env`
 
-- `QR_BASE_URL`: lo que va dentro de cada QR (tu dominio). No lo cambies después de imprimir.
-- `ADMIN_USER`, `ADMIN_PASSWORD`: usuario y contraseña del panel. Son la única llave: usa una contraseña larga
-  (16 caracteres o más). Cambiar la contraseña cierra todas las sesiones abiertas.
-- `QR_SESSION_SECRET`: firma las sesiones y los enlaces de reporte y cifra las contraseñas de los clientes.
-  Genéralo una vez con `php -r "echo bin2hex(random_bytes(32));"`. Si lo cambias después, hay que generar contraseñas
-  nuevas para los clientes desde el panel y volver a mandar los enlaces de reporte.
-- `TRUSTED_PROXIES`: solo si hay un proxy o balanceador delante del servidor (su IP).
+| Variable | Para qué |
+|---|---|
+| `QR_BASE_URL` | Lo que va dentro de cada QR (tu dominio). No lo cambies después de imprimir. |
+| `ADMIN_USER`, `ADMIN_PASSWORD` | Usuario y contraseña del panel. Son la única llave: usa una contraseña larga (16 caracteres o más). Cambiar la contraseña cierra todas las sesiones. |
+| `QR_SESSION_SECRET` | Firma las sesiones y los enlaces de reporte y cifra las contraseñas de los clientes. Genéralo una vez con `php -r "echo bin2hex(random_bytes(32));"`. |
+| `QR_LOCAL` | `true` solo en tu computadora. |
+| `TRUSTED_PROXIES` | Solo si hay un proxy o balanceador delante del servidor (su IP). |
+| `ANTHROPIC_API_KEY` | Llave de Claude para el Asistente y «Cargar desde foto». Vacía, esas dos funciones quedan apagadas y lo demás funciona igual. |
+| `ASSISTANT_MODEL`, `MENU_PHOTO_MODEL` | Modelo de Claude de cada función (por omisión `claude-opus-5-5`). |
+| `MENU_PHOTO_DAILY` | Cuántas lecturas de «Cargar desde foto» se permiten al día (por omisión 10). |
+| `MCP_SECRET` | Llave del servidor MCP (mínimo 32 caracteres). Vacía, el MCP está apagado. |
 
-## Entrar al panel
+Si cambias `QR_SESSION_SECRET` después, hay que generar contraseñas nuevas para los clientes desde el panel y volver
+a mandar los enlaces de reporte. Si se te olvida la contraseña del panel, cámbiala en el `.env` del servidor.
 
-Solo con usuario y contraseña (los de `ADMIN_USER` y `ADMIN_PASSWORD`). El sitio no envía correos.
-Si se te olvida la contraseña, cámbiala en el `.env` del servidor.
+**Nunca subas el archivo `.env` al repositorio**: ya está en `.gitignore`.
 
-## Qué puedes hacer
+## Funciones con IA
 
-- **QR sueltos o por lotes**, con contenido de enlace, archivo (PDF, PNG, JPG, WebP), tarjeta digital, menú o catálogo y Wi-Fi.
-- **Hojas para imprimir (PDF)**, placas de 10 × 15 cm con tus diseños, descarga PNG/SVG y grabado de chips NFC.
-- **Clientes** con acceso propio en `/cliente` para editar sus códigos y ver sus estadísticas y reporte mensual.
-- **Estadísticas** (días, horas, dispositivo, QR vs. NFC), **reporte mensual** con enlace firmado y PDF.
-- **Cobranza** (planes, pagos con folio y recibo, suspensión con días de gracia), **inventario**, **papelera** (30 días),
-  **registro de actividad**, **respaldos** semanales y **generador de enlaces de reseña** de Google Maps.
-- **Resumen en el panel**: clientes en riesgo (30 días sin lecturas), cobros próximos, vencidos e inventario bajo.
+Las dos usan Claude a través del SDK oficial `anthropic-ai/sdk` y la misma llave `ANTHROPIC_API_KEY`
+(se crea en [console.anthropic.com](https://console.anthropic.com) → Settings → API Keys). Cada uso se cobra en esa
+cuenta según los tokens que gaste. Sin llave, ambas avisan que están apagadas y el resto del sistema funciona igual.
 
-### Qué cuenta como lectura
+### Cargar desde foto (menú)
 
-No se cuentan las vistas previas de enlaces (WhatsApp, Telegram, Facebook…), los robots ni las visitas desde el navegador
-donde tienes abierta la sesión del panel. Como mucho 1 por minuto por IP y código, y 30 por minuto por IP.
+En el editor del menú (panel o cuenta del cliente) tocas **«Cargar desde foto»** y subes hasta 5 fotos del menú impreso.
+La IA lee secciones, platillos, descripciones, precios, tamaños y etiquetas y arma un **borrador**: no guarda nada hasta
+que lo revisas y tocas «Guardar menú». Nunca inventa precios (si no se lee, queda vacío y lo avisa).
+
+- Solo se mandan las imágenes y las instrucciones; ningún dato del cliente ni del código.
+- Límites: 3 lecturas por minuto por código y `MENU_PHOTO_DAILY` al día. Cada lectura queda en el Registro de actividad
+  con las fotos, los platillos leídos y los tokens usados.
+- Código: `app/Support/MenuFromPhoto.php` y `MenuDraft.php`; rutas `POST /api/qrs/{código}/menu/from-photo` (panel)
+  y `POST /editar/{código}/menu/from-photo` (cliente).
+
+### Asistente dentro del panel
+
+La sección **Asistente** es un chat: escribes la pregunta («¿cuántos chips NFC me quedan?», «mándame el reporte de
+octubre de Café La Esquina») y contesta ahí mismo usando las herramientas del MCP (solo consultas). Por dentro, el
+servidor le pasa la pregunta a Claude, ejecuta las herramientas que pida y le devuelve los resultados
+(`app/Support/Assistant.php`, `app/Mcp/ToolRunner.php`, ruta `POST /api/assistant`, solo con sesión del panel).
+
+La conversación vive solo en la pestaña del navegador (no se guarda); cada herramienta que usa queda en el Registro de
+actividad como «Asistente · …». Límite: 20 preguntas por minuto.
+
+## Asistente MCP (consultas con tus palabras)
+
+Un servidor [MCP](https://modelcontextprotocol.io) en `/mcp` para preguntarle al sistema desde un asistente
+(Claude u otro cliente MCP) sin abrir el panel. Está hecho con el paquete oficial `laravel/mcp`.
+
+**Reglas:** solo consulta (ninguna herramienta crea, cambia ni borra nada) y nunca devuelve contraseñas,
+sesiones ni los datos bancarios de las tarjetas digitales. Cada herramienta que se usa queda en el Registro de
+actividad del panel.
+
+### Encenderlo
+
+1. Genera una llave larga: `php -r "echo bin2hex(random_bytes(32));"`
+2. Ponla en `.env` como `MCP_SECRET=` (mínimo 32 caracteres, distinta de `ADMIN_PASSWORD` y de `QR_SESSION_SECRET`).
+3. `php artisan config:clear`
+
+La llave se manda en cada petición como `Authorization: Bearer <llave>`. Fuera de tu computadora el MCP solo
+funciona por https. Diez llaves equivocadas desde la misma conexión la bloquean 15 minutos, y hay un límite de
+60 consultas por minuto.
+
+### Conectarlo
+
+- **Claude Code**: `claude mcp add --transport http qr-dinamicos https://tu-dominio.com/mcp --header "Authorization: Bearer <llave>"`
+- **Otros clientes MCP**: transporte HTTP («Streamable HTTP») a `https://tu-dominio.com/mcp` con el mismo encabezado.
+- **Probarlo en tu computadora**: con el sitio corriendo, `php artisan mcp:inspector mcp` abre el inspector de MCP.
+
+La llave es como una contraseña: guárdala en un gestor de contraseñas, nunca en el repositorio ni en un issue.
+
+### Herramientas
+
+| Herramienta | Qué contesta |
+|---|---|
+| `enlace_reporte_cliente` | Enlace firmado del reporte mensual de un cliente (página y PDF). Entiende «octubre», «el mes pasado», «2026-10»… |
+| `inventario` | Existencia de placas, chips NFC y material, su mínimo y qué hay que reponer |
+
+### Agregar una herramienta
+
+1. Crea la clase en `app/Mcp/Tools` (`php artisan make:mcp-tool NombreTool`). Ponle `#[Name]`, `#[Description]`
+   en español (el asistente la lee para decidir cuándo usarla), `#[IsReadOnly]` e `#[IsIdempotent]`.
+2. Reutiliza la lógica de `app/Support` (por ejemplo `Tasks::plansWithInfo()`, `Inventory::items()`).
+3. Devuelve solo lo necesario: nunca `portal_pw`, `edit_pw`, sesiones ni `bankCard`, `bankClabe`, `bankAccount`, `bankHolder`.
+4. Agrégala a `$tools` en `app/Mcp/Servers/QrServer.php` y a la tabla de arriba. En cuanto está ahí, también la usa
+   el Asistente del panel.
+5. Pruébala en `tests/Feature/McpTest.php` con `QrServer::tool(TuTool::class, [...])`.
 
 ## Seguridad
 
-- Panel con usuario + contraseña; 5 intentos fallidos bloquean esa conexión 15 minutos. Sesiones en la base (solo se guarda el hash), 14 días como máximo
-  y se cierran tras 7 días sin uso; se pueden cerrar desde «Sesiones activas».
-- Bloqueos escalonados por intentos fallidos y límites por minuto (inicio de sesión, subidas, fotos, cambios).
-- CSP estricta con nonce, cookies `__Host-` HttpOnly + Secure + SameSite=Lax, CSRF por `Origin`, archivos revisados
-  por su contenido real (máx. 20 MB) y servidos aislados.
+- Panel con usuario + contraseña; 5 intentos fallidos bloquean esa conexión 15 minutos. Sesiones en la base
+  (solo se guarda el hash), 14 días como máximo y se cierran tras 7 días sin uso; se pueden cerrar desde «Sesiones activas».
+- Límites por minuto en inicio de sesión, subidas, fotos, cambios, MCP, Asistente y lecturas con IA.
+- CSP estricta con nonce, cookies `__Host-` HttpOnly + Secure + SameSite=Lax, CSRF por `Origin`, la API del panel
+  solo acepta JSON (salvo las subidas de archivos), archivos revisados por su contenido real (máx. 20 MB) y servidos aislados.
 - Contraseñas de clientes cifradas (AES-GCM) o con hash (PBKDF2); ninguna queda legible en la base.
+- Las herramientas con IA solo consultan; nunca ven contraseñas ni datos bancarios.
+
+## Pruebas
+
+```bash
+php artisan test
+```
+
+Hay pruebas del inicio de sesión, el MCP, el Asistente, «Cargar desde foto» (panel y cuenta del cliente) y la
+limpieza de borradores del menú. La IA se sustituye por respuestas fijas, así que no gastan tokens ni necesitan llave.
 
 ## Publicar en un servidor
 
@@ -86,79 +295,20 @@ donde tienes abierta la sesión del panel. Como mucho 1 por minuto por IP y cód
   de las 3:00 (hora de Torreón): papelera, limpieza y respaldo semanal.
 - `php artisan config:cache && php artisan route:cache` después de cada cambio.
 
-## Asistente MCP (consultas con tus palabras)
-
-Un servidor [MCP](https://modelcontextprotocol.io) en `/mcp` para preguntarle al sistema desde un asistente
-(Claude u otro cliente MCP) sin abrir el panel: «mándame el enlace del reporte de octubre de Café Aroma»,
-«¿cuántas placas y chips me quedan?». Está hecho con el paquete oficial `laravel/mcp`.
-
-**Reglas:** solo consulta (ninguna herramienta crea, cambia ni borra nada) y nunca devuelve contraseñas,
-sesiones ni los datos bancarios de las tarjetas digitales. Cada herramienta que usa el asistente queda en el
-Registro de actividad del panel como «Asistente».
-
-### Encenderlo
-
-1. Genera una llave larga: `php -r "echo bin2hex(random_bytes(32));"`
-2. Ponla en `.env` como `MCP_SECRET=` (mínimo 32 caracteres, distinta de `ADMIN_PASSWORD` y de `QR_SESSION_SECRET`).
-   Vacía, el MCP está apagado y responde 503.
-3. `php artisan config:clear`
-
-La llave se manda en cada petición como `Authorization: Bearer <llave>`. Fuera de tu computadora el MCP solo
-funciona por https. Diez llaves equivocadas desde la misma conexión la bloquean 15 minutos, y hay un límite de
-60 consultas por minuto.
-
-### Conectarlo
-
-- **Claude Code** (desde cualquier carpeta):
-  `claude mcp add --transport http qr-dinamicos https://tu-dominio.com/mcp --header "Authorization: Bearer <llave>"`
-- **Otros clientes MCP**: transporte HTTP («Streamable HTTP») a `https://tu-dominio.com/mcp` con el mismo encabezado.
-- **Probarlo en tu computadora**: con el sitio corriendo, `php artisan mcp:inspector mcp` abre el inspector de MCP
-  (necesita Node); ahí agrega el encabezado `Authorization` con tu llave.
-
-La llave es como una contraseña: guárdala en el gestor de contraseñas del equipo, nunca en el repositorio ni en un issue.
-
-### Herramientas
-
-| Herramienta | Qué contesta |
-|---|---|
-| `enlace_reporte_cliente` | Enlace firmado del reporte mensual de un cliente (página y PDF). Entiende «octubre», «el mes pasado», «2026-10»… |
-| `inventario` | Existencia de placas, chips NFC y material, su mínimo y qué hay que reponer |
-
-### Agregar una herramienta
-
-1. Crea la clase en `app/Mcp/Tools` (`php artisan make:mcp-tool NombreTool` te da la base). Ponle `#[Name]`,
-   `#[Description]` en español (el asistente la lee para decidir cuándo usarla), `#[IsReadOnly]` e `#[IsIdempotent]`.
-2. Reutiliza la lógica de `app/Support` (por ejemplo `Tasks::plansWithInfo()`, `Tasks::weeklySummary()`,
-   `Inventory::items()`) en lugar de escribir consultas nuevas.
-3. Devuelve solo lo necesario: nunca `portal_pw`, `edit_pw`, sesiones ni `bankCard`, `bankClabe`, `bankAccount`, `bankHolder`.
-4. Agrégala a `$tools` en `app/Mcp/Servers/QrServer.php` y a la tabla de arriba.
-5. Pruébala en `tests/Feature/McpTest.php` con `QrServer::tool(TuTool::class, [...])` (ver las pruebas que ya hay).
-
-En cuanto está en `$tools`, también la usa el Asistente del panel (abajo).
-
-### Asistente dentro del panel
-
-La sección **Asistente** del panel es un chat: escribes la pregunta y contesta ahí mismo, usando las mismas
-herramientas del MCP (solo consultas). Por dentro, el servidor le pasa la pregunta a Claude con el SDK oficial
-`anthropic-ai/sdk`, ejecuta las herramientas que Claude pida y le devuelve los resultados (`app/Support/Assistant.php`,
-`app/Mcp/ToolRunner.php`, ruta `POST /api/assistant`, solo con sesión del panel).
-
-1. Crea una llave en [console.anthropic.com](https://console.anthropic.com) → Settings → API Keys.
-2. Ponla en `.env` como `ANTHROPIC_API_KEY=` (opcional: `ASSISTANT_MODEL=`, por omisión `claude-opus-5-5`) y recarga el panel.
-
-Sin llave, la sección dice que el Asistente está apagado y el resto del panel funciona igual. La conversación vive
-solo en la pestaña del navegador (no se guarda); cada herramienta que usa queda en el Registro de actividad como
-«Asistente · …». Cada pregunta se cobra en tu cuenta de Claude según los tokens que use.
-
 ## Comandos
 
 ```bash
 php artisan qr:daily            # tarea diaria ahora (papelera, limpieza, respaldo semanal)
 php artisan qr:import-backup f  # restaura un respaldo .json.gz descargado desde «Respaldos»
 npm install && npm run build    # recompila public/app.css y copia librerías y fuentes a public/
+php artisan test                # corre las pruebas
 ```
 
-## Nota
+## Equipo
 
-El servidor no conoce el país ni la ciudad de quien escanea, así que esas columnas de las estadísticas quedan vacías.
-Día, hora, dispositivo, sistema y QR/NFC sí se guardan.
+| Equipo | Integrantes | Trabajo |
+|---|---|---|
+| MCP | Gael, Elias, Aziel, Abraham | Servidor MCP, herramientas de consulta y Asistente del panel |
+| Menú | Wilbert, Kevin, Mario, Nico | Menú digital, editor y «Cargar desde foto» |
+
+El trabajo se organiza con issues y pull requests en este repositorio.
