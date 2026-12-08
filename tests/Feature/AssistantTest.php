@@ -108,6 +108,23 @@ class AssistantTest extends TestCase
         $this->assertSame(['mcp', 'consulta', 'Asistente · inventario · tipo: placa'], [$row->actor, $row->action, $row->detail]);
     }
 
+    public function test_cada_vuelta_tiene_mas_tiempo_que_los_30_segundos_de_php(): void
+    {
+        $this->fake->queue = [
+            self::reply([['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'inventario', 'input' => []]], 'tool_use'),
+            self::reply([['type' => 'text', 'text' => 'Listo.']], 'end_turn'),
+        ];
+        $limit = ini_get('max_execution_time');
+        ini_set('max_execution_time', '30');   // lo que deja PHP en un servidor web
+        try {
+            $this->ask([['role' => 'user', 'content' => '¿Qué me queda?']])->assertOk();
+            $this->assertSame((string) Assistant::ROUND_SECONDS, ini_get('max_execution_time'));
+            $this->assertGreaterThan(30, Assistant::ROUND_SECONDS);
+        } finally {
+            set_time_limit((int) $limit);
+        }
+    }
+
     public function test_herramienta_desconocida_o_con_error_se_le_avisa_al_modelo(): void
     {
         $this->fake->queue = [
