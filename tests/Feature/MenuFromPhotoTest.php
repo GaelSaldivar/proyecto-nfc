@@ -183,6 +183,20 @@ class MenuFromPhotoTest extends TestCase
             ->assertOk()->assertJsonPath('menu.sections.0.name', 'Tacos');
     }
 
+    /** Fotos reales (cientos de KB cada una) pasan la protección general; más de 5 × 3 MB se rechaza */
+    public function test_real_photo_sizes_pass_the_size_guard(): void
+    {
+        $cookie = AdminSession::create(request());
+        $send = fn (int $bytes) => $this->withHeader('Origin', 'http://localhost')->withHeader('Content-Length', (string) $bytes)
+            ->withUnencryptedCookie(AdminSession::COOKIE, $cookie->getValue())
+            ->post('http://localhost/api/qrs/MENU1/menu/from-photo', ['photos' => [self::photo(), self::photo('hoja2.jpg')], 'mode' => 'menu'], ['Accept' => 'application/json']);
+
+        $this->reads(self::MENU);
+        $send(1_500_000)->assertOk();
+        $send(17 * 1048576)->assertStatus(413);
+        $this->assertCount(1, $this->fake->sent);
+    }
+
     public function test_disabled_without_api_key(): void
     {
         config(['qr.assistant_key' => '']);

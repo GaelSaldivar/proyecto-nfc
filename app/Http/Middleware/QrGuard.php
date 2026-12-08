@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Support\Limits;
+use App\Support\MenuFromPhoto;
 use App\Support\Qr;
 use App\Support\Respond;
 use App\Support\Util;
@@ -68,9 +69,16 @@ class QrGuard
         $isUpload = preg_match('#^/api/qrs/[A-Za-z0-9_-]+/(file|card/(photo|cover))$#', $p) || $p === '/api/designs' || preg_match('#^/editar/[A-Za-z0-9_-]+/(archivo|tarjeta)$#', $p);
         $isMenuPhoto = preg_match('#^/(api/qrs|editar)/[A-Za-z0-9_-]+/menu/photo$#', $p);
         $isMenu = preg_match('#^/(api/qrs|editar)/[A-Za-z0-9_-]+/menu$#', $p);
-        $wantsJson = $api || $isMenu || $isMenuPhoto;
+        $isMenuFromPhoto = preg_match('#^/(api/qrs|editar)/[A-Za-z0-9_-]+/menu/from-photo$#', $p);   // «Cargar desde foto»: varias fotos
+        $wantsJson = $api || $isMenu || $isMenuPhoto || $isMenuFromPhoto;
         $len = (int) $req->headers->get('Content-Length', '0');
-        $max = $isUpload ? (Qr::MAX_FILE_MB + 1) * 1048576 : ($isMenuPhoto ? 3.2 * 1048576 : ($isMenu ? self::MAX_MENU_BODY : self::MAX_BODY));
+        $max = match (true) {
+            (bool) $isUpload => (Qr::MAX_FILE_MB + 1) * 1048576,
+            (bool) $isMenuFromPhoto => (MenuFromPhoto::MAX_PHOTOS * MenuFromPhoto::MAX_MB + 1) * 1048576,
+            (bool) $isMenuPhoto => 3.2 * 1048576,
+            (bool) $isMenu => self::MAX_MENU_BODY,
+            default => self::MAX_BODY,
+        };
         if ($len > $max) {
             return $wantsJson ? Respond::error('La petición es demasiado grande.', 413) : Respond::message('Archivo demasiado grande', 'El máximo es ' . Qr::MAX_FILE_MB . ' MB.', 413);
         }
