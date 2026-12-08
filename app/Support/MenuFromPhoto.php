@@ -51,6 +51,8 @@ class MenuFromPhoto
         }
         $mode = $req->input('mode') === 'catalogo' ? 'catalogo' : 'menu';
 
+        // Claude tarda más de los 30 s que PHP deja por defecto: le damos lo que puede durar la llamada (intento + reintento)
+        set_time_limit(2 * self::TIMEOUT + 30);
         $t = microtime(true);
         try {
             $r = $this->read($v['images'], $mode);
