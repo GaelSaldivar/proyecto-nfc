@@ -6,6 +6,7 @@ use Anthropic\Beta\Messages\BetaMessage;
 use Anthropic\Beta\Messages\BetaToolUseBlock;
 use Anthropic\Client;
 use App\Mcp\ToolRunner;
+use GuzzleHttp\Client as HttpClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -19,6 +20,8 @@ class Assistant
     public const MAX_CHARS = 2000;      // largo máximo de cada mensaje
     private const MAX_ROUNDS = 6;       // vueltas de herramientas por pregunta
     private const MAX_TOKENS = 16000;
+    private const TIMEOUT = 90;         // segundos por llamada a Claude
+    public const ROUND_SECONDS = 2 * self::TIMEOUT + 30;   // tiempo que PHP le da a cada vuelta (llamada + reintento + herramientas)
 
     public static function enabled(): bool
     {
@@ -57,6 +60,8 @@ class Assistant
         $tools = ToolRunner::definitions();
         $used = [];
         for ($round = 0; $round <= self::MAX_ROUNDS; $round++) {
+            // Varias vueltas con Claude pasan de los 30 s que PHP deja por defecto: el reloj se reinicia en cada vuelta
+            set_time_limit(self::ROUND_SECONDS);
             $res = $this->send([
                 'maxTokens' => self::MAX_TOKENS,
                 'model' => (string) config('qr.assistant_model'),
@@ -93,7 +98,11 @@ class Assistant
     /** Llamada a la API de Claude (en las pruebas se reemplaza por una respuesta fija) */
     protected function send(array $params): BetaMessage
     {
-        $client = new Client(apiKey: (string) config('qr.assistant_key'));
+        $client = new Client(
+            apiKey: (string) config('qr.assistant_key'),
+            // tiempo máximo por intento y un solo reintento si falla la conexión o Claude está saturado
+            requestOptions: ['transporter' => new HttpClient(['timeout' => self::TIMEOUT, 'connect_timeout' => 10]), 'maxRetries' => 1],
+        );
         return $client->beta->messages->create(
             ...$params,
             // Si el modelo declina por sus filtros de seguridad, la API reintenta con el modelo de respaldo que ella elija
@@ -120,7 +129,10 @@ class Assistant
 
         Reglas:
         - Solo puedes consultar, con las herramientas que tienes. No puedes crear, cambiar ni borrar nada: si te lo piden, explica en qué sección del panel se hace.
-        - Usa las herramientas para cualquier dato del negocio. Nunca inventes cifras, nombres ni enlaces: si ninguna herramienta da ese dato, dilo con claridad.
+        - Usa las herramientas para cualquier dato del negocio: tienes el resumen general, clientes, códigos, escaneos, cobranza, registro de actividad, inventario y reportes.
+          Para preguntas generales o de «cuántos», empieza por resumen_negocio; combina varias herramientas si hace falta.
+        - Nunca inventes cifras, nombres ni enlaces: si ninguna herramienta da ese dato, dilo con claridad.
+        - Si la pregunta se puede entender de dos formas (por ejemplo «clientes activos»), contesta con la más común y aclara en una línea qué contaste.
         - Si una herramienta devuelve varios clientes posibles, pregunta cuál.
         - Contesta breve y directo. Los enlaces van completos, tal como los da la herramienta.
         - No uses tablas ni encabezados; usa listas cortas con guiones solo cuando ayuden.

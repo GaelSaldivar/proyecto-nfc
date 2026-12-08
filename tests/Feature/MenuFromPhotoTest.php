@@ -197,6 +197,19 @@ class MenuFromPhotoTest extends TestCase
         $this->assertCount(1, $this->fake->sent);
     }
 
+    public function test_reading_gets_more_than_the_30_seconds_php_allows(): void
+    {
+        $this->reads(self::MENU);
+        $limit = ini_get('max_execution_time');
+        ini_set('max_execution_time', '30');   // what PHP allows on a web server
+        try {
+            $this->panel('MENU1', [self::photo()])->assertOk();
+            $this->assertGreaterThan(30, (int) ini_get('max_execution_time'));
+        } finally {
+            set_time_limit((int) $limit);
+        }
+    }
+
     public function test_disabled_without_api_key(): void
     {
         config(['qr.assistant_key' => '']);
