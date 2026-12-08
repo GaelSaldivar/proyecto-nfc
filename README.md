@@ -27,6 +27,9 @@ Hecho con **Laravel 13 + MySQL 8**, **Tailwind CSS v4** y el SDK oficial de **Cl
 - [Comandos](#comandos)
 - [Equipo](#equipo)
 
+**Documentación completa** en [`docs/`](docs/README.md): [arquitectura](docs/arquitectura.md), [base de datos](docs/base-de-datos.md),
+[rutas y API](docs/api.md), [manual de uso](docs/manual-de-uso.md) y [presentación](docs/presentacion/Skyzo-presentacion.pptx).
+
 ## Cómo funciona
 
 El QR no contiene el destino final: contiene un enlace corto a este servidor (`https://tu-dominio.com/r/abc123`).
