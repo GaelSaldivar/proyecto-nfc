@@ -17,7 +17,7 @@ Todas las rutas están en `routes/web.php` (menos `/mcp`, en `routes/ai.php`). T
 | GET | `/v/{code}.vcf` | `vcard` | Contacto de la tarjeta digital (vCard) |
 | GET | `/p/{code}/{photo}` | `cardImage` | Foto o portada de la tarjeta |
 | GET | `/f/{code}/{name?}` | `file` | Archivo del código (imágenes en documento aislado, PDF en el visor) |
-| GET | `/reporte/{c\|k}/{id}/{YYYY-MM}/{firma}[.pdf]` | `report` | Reporte mensual firmado de un cliente (`c`) o de un código (`k`) |
+| GET | `/reporte/{c\|k}/{id}/{YYYY-MM}/{firma}[.pdf]` | `report` | Reporte mensual firmado de un código (`c`) o de un cliente (`k`) |
 | GET | `/robots.txt`, `/.well-known/security.txt` | | No indexar; contacto de seguridad |
 
 ## 2. Acceso de clientes
