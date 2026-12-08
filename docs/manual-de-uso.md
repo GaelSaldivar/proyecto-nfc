@@ -35,14 +35,14 @@ de otros dispositivos.
 ### Crear un lote e imprimir
 
 1. **Lotes → Nuevo lote**: nombre y cantidad. Se crean códigos vacíos.
-2. **Hoja y opciones**: genera hojas en PDF con todos los QR del lote para imprimir.
+2. **Hoja para imprimir**: genera hojas en PDF con todos los QR del lote para imprimir.
 3. Más tarde asignas contenido y cliente a cada código del lote.
 
 ### Placas de 10 × 15 cm
 
 1. **Placas → Agregar diseño** (imagen de tu placa).
 2. Coloca y ajusta el recuadro donde irá el QR.
-3. Elige los códigos y descarga el PDF: sale a tamaño real, listo para imprimir.
+3. Elige cuántas placas quieres de cada diseño y pulsa **Generar PDF**: los códigos se crean solos (como un lote nuevo) y el PDF sale a tamaño real, listo para imprimir.
 
 ### Grabar chips NFC
 
