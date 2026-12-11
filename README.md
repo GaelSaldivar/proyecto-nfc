@@ -213,9 +213,35 @@ a mandar los enlaces de reporte. Si se te olvida la contraseña del panel, cámb
 
 ## Funciones con IA
 
-Las cuatro usan Claude a través del SDK oficial `anthropic-ai/sdk` y la misma llave `ANTHROPIC_API_KEY`
-(se crea en [console.anthropic.com](https://console.anthropic.com) → Settings → API Keys). Cada uso se cobra en esa
-cuenta según los tokens que gaste. Sin llave, las cuatro quedan apagadas y el resto del sistema funciona igual.
+### Qué IA usa la página
+
+Todas las funciones con IA usan **Claude Opus 5.5** (`claude-opus-5-5`), el modelo de lenguaje de
+[Anthropic](https://www.anthropic.com). El servidor lo llama con el SDK oficial para PHP
+([`anthropic-ai/sdk`](https://github.com/anthropics/anthropic-sdk-php)) y una sola llave, `ANTHROPIC_API_KEY`, que
+se crea en [console.anthropic.com](https://console.anthropic.com) → Settings → API Keys.
+
+- **Lo llama solo el servidor**: la llave nunca llega al navegador; el panel, la cuenta del cliente y el menú público
+  le piden la respuesta a este sitio y el sitio habla con Claude.
+- **Sin llave, la IA queda apagada**: las funciones avisan que están apagadas (o, en el menú público, el botón no
+  aparece) y el resto del sistema funciona igual.
+- **Se cobra por uso** en la cuenta de esa llave, según los tokens (pedazos de texto) que entran y salen. Precio de
+  Claude Opus 5.5: **US\$4 por millón de tokens de entrada y US\$20 por millón de salida**.
+- **Modelo de respaldo**: si Claude Opus 5.5 rechaza una petición por sus filtros de seguridad, la API de Anthropic
+  puede reintentarla con otro modelo de respaldo que ella elige (`fallbacks: 'default'`).
+- **Nunca ve** contraseñas, sesiones ni datos bancarios de las tarjetas digitales.
+
+| Función | Dónde se usa | Qué se le manda a Claude | Variable del modelo | Costo aproximado por uso |
+|---|---|---|---|---|
+| [Cargar desde foto](#cargar-desde-foto-menú) | Editor del menú (panel y cliente) | Las fotos del menú impreso (sin datos ocultos de ubicación o cámara) | `MENU_PHOTO_MODEL` | ≈ US\$0.02 por menú de una hoja |
+| [Escribir con IA](#escribir-con-ia-descripción-de-un-platillo) | Editor del menú (panel y cliente) | Nombre del platillo, su sección, el nombre del negocio y la descripción actual | `MENU_DESCRIBE_MODEL` | ≈ US\$0.002 por descripción |
+| [Asistente](#asistente-dentro-del-panel) | Panel del administrador | La pregunta y lo que contestan las herramientas de consulta del MCP | `ASSISTANT_MODEL` | Varía según cuántas herramientas consulte |
+| [Chat «¿Qué te recomiendo?»](#chat-qué-te-recomiendo-en-el-menú-público) | Menú público (quien escanea) | La conversación y el menú de ese código | `MENU_CHAT_MODEL` | ≈ US\$0.01 por pregunta (menú de 15 platillos) |
+
+Cada variable de modelo vale `claude-opus-5-5` si se deja vacía; se puede poner otro modelo de Claude en el `.env`
+para una función en particular. Los costos salen de pruebas reales con menús de ejemplo: crecen con el tamaño del
+menú y la longitud de la conversación. «Cargar desde foto» y «Escribir con IA» quedan en el Registro de actividad
+con los tokens que gastaron; el Asistente deja ahí cada herramienta que consulta. El chat del menú no se registra
+(lo usa el público); su gasto se ve en la consola de Anthropic.
 
 ### Cargar desde foto (menú)
 
@@ -307,6 +333,12 @@ La llave es como una contraseña: guárdala en un gestor de contraseñas, nunca 
 
 | Herramienta | Qué contesta |
 |---|---|
+| `resumen_negocio` | Totales de todo el panel: códigos por tipo, activos y pausados, clientes, escaneos, cobranza e inventario |
+| `clientes` | Lista o busca clientes con su contacto, cuántos códigos tienen y sus escaneos de los últimos 30 días |
+| `codigos` | Lista o busca códigos: nombre, tipo, si está activo o pausado, cliente y escaneos |
+| `escaneos` | Estadísticas de escaneos en un periodo: total, por día, por hora, códigos más escaneados, dispositivo y QR vs. NFC |
+| `cobranza` | Planes de cobro con cliente, monto, próximo pago y estado (al corriente, por vencer, vencido, suspendido) |
+| `actividad` | Los movimientos más recientes del Registro de actividad (quién, qué y cuándo) |
 | `enlace_reporte_cliente` | Enlace firmado del reporte mensual de un cliente (página y PDF). Entiende «octubre», «el mes pasado», «2026-10»… |
 | `inventario` | Existencia de placas, chips NFC y material, su mínimo y qué hay que reponer |
 
