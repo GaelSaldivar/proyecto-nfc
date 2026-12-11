@@ -9,6 +9,7 @@ use App\Support\Cookies;
 use App\Support\Crypto;
 use App\Support\Limits;
 use App\Support\Menu;
+use App\Support\MenuDescribe;
 use App\Support\MenuFromPhoto;
 use App\Support\Qr;
 use App\Support\Report;
@@ -143,7 +144,7 @@ class PortalController extends Controller
     public function edit(Request $req, string $code, string $action = '')
     {
         $action = $action === '' ? '' : '/' . $action;
-        $json = in_array($action, ['/menu', '/menu/photo', '/menu/from-photo', '/menu/disponible'], true);
+        $json = in_array($action, ['/menu', '/menu/photo', '/menu/from-photo', '/menu/describe', '/menu/disponible'], true);
         $editPath = "/editar/{$code}";
         $method = $req->method();
         if ($action === '/salir') return Respond::redirect('/cliente');
@@ -166,7 +167,7 @@ class PortalController extends Controller
             $msg = 'No tienes permiso para hacer este cambio. Pídeselo al administrador.';
             return $json ? Respond::error($msg, 403) : Respond::message('Sin permiso', $msg, 403);
         }
-        if (!in_array($method, ['GET', 'HEAD'], true) && !in_array($action, ['/menu/photo', '/menu/from-photo'], true) && !Limits::allow('WRITE_LIMITER', "w:{$code}"))
+        if (!in_array($method, ['GET', 'HEAD'], true) && !in_array($action, ['/menu/photo', '/menu/from-photo', '/menu/describe'], true) && !Limits::allow('WRITE_LIMITER', "w:{$code}"))
             return $json ? Respond::error('Demasiados cambios seguidos. Espera un minuto.', 429) : Respond::message('Demasiados cambios', 'Espera un minuto y vuelve a intentarlo.', 429);
         $opts = function (array $extra = []) use ($qr, $perms, $tabs, $pc) {
             $stats = null;
@@ -204,6 +205,10 @@ class PortalController extends Controller
         }
         if ($action === '/menu/from-photo' && $method === 'POST') {   // tiene su propio límite (cada lectura llama a la IA)
             return app(MenuFromPhoto::class)->handle($req, $qr, 'cliente');
+        }
+        if ($action === '/menu/describe' && $method === 'POST') {   // también tiene su propio límite
+            if (!$isJson()) return Respond::error('Tipo de contenido no admitido', 415);
+            return app(MenuDescribe::class)->handle($req, $qr, 'cliente');
         }
         if ($json) return Respond::error('Método no permitido', 405);
         if ($method === 'GET' || $method === 'HEAD') {

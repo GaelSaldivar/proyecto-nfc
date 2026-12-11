@@ -26,6 +26,7 @@ class Limits
         'ASSISTANT_LIMITER' => [20, 60],   // preguntas al Asistente del panel
         'MENU_AI_LIMITER' => [3, 60],      // lecturas de «Menú desde foto» por código (cada una llama a la IA)
         'MENU_CHAT_LIMITER' => [8, 60],    // preguntas al chat del menú público por comensal (IP) y código
+        'MENU_DESCRIBE_LIMITER' => [12, 60], // «Escribir con IA» (descripción de un platillo) por código
     ];
 
     public static function allow(string $name, string $key): bool

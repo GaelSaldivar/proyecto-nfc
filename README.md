@@ -61,6 +61,7 @@ El chip NFC guarda el mismo código con `/n/` (`…/n/abc123`): lleva al mismo d
   horarios por turno, promociones por día y platillos agotados.
 - Importar y exportar el menú en **Excel**.
 - **Cargar desde foto**: tomas una foto del menú impreso y la IA arma el borrador (ver [Funciones con IA](#funciones-con-ia)).
+- **Escribir con IA**: junto a la descripción de cada platillo, un botón que la escribe (o la mejora) a partir del nombre.
 - **Chat «¿Qué te recomiendo?»** en la página del menú: quien escanea le pregunta a la IA qué pedir y le recomienda
   solo platillos de ese menú, con sus precios (ver [Funciones con IA](#chat-qué-te-recomiendo-en-el-menú-público)).
 
@@ -109,6 +110,10 @@ Solo con usuario y contraseña. El sitio no envía correos.
 | Menú | Tarjeta | Wi-Fi |
 |---|---|---|
 | <img src="docs/capturas/publico-menu.png" alt="Menú digital en el teléfono" width="260"> | <img src="docs/capturas/publico-tarjeta.png" alt="Tarjeta digital en el teléfono" width="260"> | <img src="docs/capturas/publico-wifi.png" alt="Red Wi-Fi en el teléfono" width="260"> |
+
+### Escribir la descripción de un platillo con IA
+
+![Botón «Escribir con IA» en el editor del menú](docs/capturas/panel-menu-describir.png)
 
 ### Chat «¿Qué te recomiendo?» del menú
 
@@ -161,7 +166,7 @@ Solo con usuario y contraseña. El sitio no envía correos.
 | `app/Support` | Lógica: códigos, tarjeta, menú, Wi-Fi, cobranza, reportes, PDF, respaldos, límites, IA |
 | `app/Views` | Páginas HTML (inicio de sesión, tarjeta, menú, Wi-Fi, reporte, cuenta del cliente) |
 | `resources/qr/panel.html` | Panel de administración |
-| `resources/qr/menu-editor.js`, `menu-excel.js` | Editor del menú e importación/exportación en Excel |
+| `resources/qr/menu-editor.js`, `menu-excel.js` | Editor del menú e importación/exportación en Excel. Se juntan en `public/menu-editor.js` con `npm run build`: después de cambiarlos hay que correrlo |
 | `resources/css/app.css` | Estilos con Tailwind CSS v4 (se compilan con `npm run build`) |
 | `database/migrations` | Esquema de MySQL (`2026_11_26_000000_create_qr_tables.php`) |
 | `storage/app/qr` | Archivos: PDF e imágenes de los QR, fotos de tarjetas y menús, diseños de placas, respaldos |
@@ -194,9 +199,10 @@ En tu computadora pon `QR_LOCAL=true` (permite entrar por `http://127.0.0.1`).
 | `QR_SESSION_SECRET` | Firma las sesiones y los enlaces de reporte y cifra las contraseñas de los clientes. Genéralo una vez con `php -r "echo bin2hex(random_bytes(32));"`. |
 | `QR_LOCAL` | `true` solo en tu computadora. |
 | `TRUSTED_PROXIES` | Solo si hay un proxy o balanceador delante del servidor (su IP). |
-| `ANTHROPIC_API_KEY` | Llave de Claude para el Asistente, «Cargar desde foto» y el chat del menú. Vacía, esas tres funciones quedan apagadas y lo demás funciona igual. |
-| `ASSISTANT_MODEL`, `MENU_PHOTO_MODEL`, `MENU_CHAT_MODEL` | Modelo de Claude de cada función (por omisión `claude-opus-5-5`). |
+| `ANTHROPIC_API_KEY` | Llave de Claude para el Asistente, «Cargar desde foto», «Escribir con IA» y el chat del menú. Vacía, esas funciones quedan apagadas y lo demás funciona igual. |
+| `ASSISTANT_MODEL`, `MENU_PHOTO_MODEL`, `MENU_DESCRIBE_MODEL`, `MENU_CHAT_MODEL` | Modelo de Claude de cada función (por omisión `claude-opus-5-5`). |
 | `MENU_PHOTO_DAILY` | Cuántas lecturas de «Cargar desde foto» se permiten al día (por omisión 10). |
+| `MENU_DESCRIBE_DAILY` | Cuántas descripciones con «Escribir con IA» se permiten al día por código (por omisión 100). |
 | `MENU_CHAT_DAILY` | Cuántas preguntas contesta el chat de **cada** menú al día, sumando a todos los comensales (por omisión 200). |
 | `MCP_SECRET` | Llave del servidor MCP (mínimo 32 caracteres). Vacía, el MCP está apagado. |
 
@@ -207,9 +213,9 @@ a mandar los enlaces de reporte. Si se te olvida la contraseña del panel, cámb
 
 ## Funciones con IA
 
-Las tres usan Claude a través del SDK oficial `anthropic-ai/sdk` y la misma llave `ANTHROPIC_API_KEY`
+Las cuatro usan Claude a través del SDK oficial `anthropic-ai/sdk` y la misma llave `ANTHROPIC_API_KEY`
 (se crea en [console.anthropic.com](https://console.anthropic.com) → Settings → API Keys). Cada uso se cobra en esa
-cuenta según los tokens que gaste. Sin llave, las tres quedan apagadas y el resto del sistema funciona igual.
+cuenta según los tokens que gaste. Sin llave, las cuatro quedan apagadas y el resto del sistema funciona igual.
 
 ### Cargar desde foto (menú)
 
@@ -222,6 +228,22 @@ que lo revisas y tocas «Guardar menú». Nunca inventa precios (si no se lee, q
   con las fotos, los platillos leídos y los tokens usados.
 - Código: `app/Support/MenuFromPhoto.php` y `MenuDraft.php`; rutas `POST /api/qrs/{código}/menu/from-photo` (panel)
   y `POST /editar/{código}/menu/from-photo` (cliente).
+
+### Escribir con IA (descripción de un platillo)
+
+En el editor del menú (panel o cuenta del cliente), al abrir un platillo aparece el botón **«Escribir con IA»** junto a
+la descripción («Mejorar con IA» si ya tiene una). Con solo el nombre («Huevos rancheros») propone una frase corta y
+antojable con los ingredientes típicos de ese platillo; si ya había descripción, la mejora sin agregarle ingredientes.
+En catálogos describe el producto o servicio.
+
+- **No guarda nada**: el texto aparece en el campo y se publica al tocar «Guardar menú». Conviene revisarlo: la IA
+  supone los ingredientes típicos y puede que tu receta sea distinta.
+- Solo se manda el nombre del platillo, su sección, el nombre del negocio y la descripción que ya tenía.
+- Sin precios, emojis, exageraciones («el mejor») ni promesas de salud o alérgenos; como máximo 180 caracteres.
+- Límites: 12 por minuto por código y `MENU_DESCRIBE_DAILY` al día. Cada una queda en el Registro de actividad
+  («Descripción con IA») con los tokens usados (≈300 de entrada y ≈50 de salida; tarda unos 5 a 8 segundos).
+- Código: `app/Support/MenuDescribe.php`; rutas `POST /api/qrs/{código}/menu/describe` (panel) y
+  `POST /editar/{código}/menu/describe` (cliente, con permiso de menú).
 
 ### Asistente dentro del panel
 
@@ -302,7 +324,7 @@ La llave es como una contraseña: guárdala en un gestor de contraseñas, nunca 
 
 - Panel con usuario + contraseña; 5 intentos fallidos bloquean esa conexión 15 minutos. Sesiones en la base
   (solo se guarda el hash), 14 días como máximo y se cierran tras 7 días sin uso; se pueden cerrar desde «Sesiones activas».
-- Límites por minuto en inicio de sesión, subidas, fotos, cambios, MCP, Asistente, lecturas con IA y chat del menú.
+- Límites por minuto en inicio de sesión, subidas, fotos, cambios, MCP, Asistente, lecturas y descripciones con IA y chat del menú.
 - CSP estricta con nonce, cookies `__Host-` HttpOnly + Secure + SameSite=Lax, CSRF por `Origin`, la API del panel
   solo acepta JSON (salvo las subidas de archivos), archivos revisados por su contenido real (máx. 20 MB) y servidos aislados.
 - Contraseñas de clientes cifradas (AES-GCM) o con hash (PBKDF2); ninguna queda legible en la base.
@@ -314,8 +336,8 @@ La llave es como una contraseña: guárdala en un gestor de contraseñas, nunca 
 php artisan test
 ```
 
-Hay pruebas del inicio de sesión, el MCP, el Asistente, «Cargar desde foto» (panel y cuenta del cliente), el chat
-«¿Qué te recomiendo?» del menú y la limpieza de borradores del menú. La IA se sustituye por respuestas fijas, así que no gastan tokens ni necesitan llave.
+Hay pruebas del inicio de sesión, el MCP, el Asistente, «Cargar desde foto» y «Escribir con IA» (panel y cuenta del cliente),
+el chat «¿Qué te recomiendo?» del menú y la limpieza de borradores del menú. La IA se sustituye por respuestas fijas, así que no gastan tokens ni necesitan llave.
 
 ## Publicar en un servidor
 

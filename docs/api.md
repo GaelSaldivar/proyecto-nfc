@@ -31,7 +31,7 @@ Todas las rutas están en `routes/web.php` (menos `/mcp`, en `routes/ai.php`). T
 | ANY | `/editar/{code}/{acción}` | Editar uno de sus códigos según `perms` |
 
 Acciones de `/editar/{code}/…`: `enlace`, `archivo`, `tarjeta`, `wifi`, `menu` (PUT), `menu/disponible` (PATCH),
-`menu/photo` (POST), `menu/from-photo` (POST, IA).
+`menu/photo` (POST), `menu/from-photo` (POST, IA), `menu/describe` (POST JSON, IA).
 
 ## 3. Sesión del administrador
 
@@ -72,6 +72,7 @@ Acciones de `/editar/{code}/…`: `enlace`, `archivo`, `tarjeta`, `wifi`, `menu`
 | PATCH | `/api/qrs/{code}/menu/available` | Marcar platillos agotados |
 | POST | `/api/qrs/{code}/menu/photo` | Foto de un platillo |
 | POST | `/api/qrs/{code}/menu/from-photo` | «Cargar desde foto» (IA): devuelve borrador |
+| POST | `/api/qrs/{code}/menu/describe` | «Escribir con IA»: recibe `{name, section?, business?, description?, mode?}` y devuelve `{description}`. No guarda nada |
 | PUT | `/api/qrs/{code}/wifi` | Guardar red Wi-Fi |
 
 ### Lotes, papelera y placas
