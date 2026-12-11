@@ -1,6 +1,8 @@
 // Editor del menú digital. Lo usan el panel del administrador y la página del dueño del código.
 //   MenuEditor.mount(elemento, { menu, defaults, saveUrl, photoUrl, availUrl, fromPhotoUrl, photoSrc, viewUrl, bar, onSaved, warnUnload })
 //   availUrl (opcional): marca un platillo agotado o disponible al instante, sin tocar «Guardar menú».
+//   describeUrl (opcional): muestra «Escribir con IA» junto a la descripción de cada platillo. Recibe
+//     { name, section, business, description, mode } y devuelve { description }. No guarda nada.
 //   fromPhotoUrl (opcional): muestra «Cargar desde foto». Recibe las fotos (photos[]) y devuelve un borrador
 //     { menu: { sections: [...] }, warnings: [...] } con el mismo formato del menú. No guarda nada: el borrador
 //     se revisa aquí y se publica con «Guardar menú».
@@ -24,6 +26,7 @@
       groups: 'Categorías', group: 'categoría', Group: 'Categoría', groupsHint: 'Agrupa tus secciones en categorías, por ejemplo «Mujer», «Hombre» y «Niños», y dentro de cada una sus secciones (Blusas, Pantalones…).',
       groupPh: 'Mujer', noGroup: 'Sin categoría', noGroupHint: 'Estas secciones se ven en todas las categorías.', addGroup: 'Agregar categoría' } };
   var P = {
+    sparkles: 'M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456ZM16.894 20.567 16.5 21.75l-.394-1.183a2.25 2.25 0 0 0-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 0 0 1.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 0 0 1.423 1.423l1.183.394-1.183.394a2.25 2.25 0 0 0-1.423 1.423Z',
     plus: 'M12 4.5v15m7.5-7.5h-15',
     trash: 'm14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0',
     up: 'm4.5 15.75 7.5-7.5 7.5 7.5', down: 'm19.5 8.25-7.5 7.5-7.5-7.5',
@@ -90,6 +93,7 @@
     var W = function () { return WORDS[m.mode] || WORDS.menu; };
     var promo = function (pid) { return m.promos.filter(function (p) { return p.id === pid; })[0]; };
     var pending = null, excelMsg = '', excelBusy = false;   // importación desde Excel (o borrador de las fotos)
+    var descBusy = null, descMsg = {};   // «Escribir con IA»: platillo que se está describiendo y avisos por platillo
     var MAX_MENU_PHOTOS = 5, photoBusy = false, photoMsg = '', photoStep = '', photoAbort = null;   // menú desde foto
     var photoSrc = opts.photoSrc || function (id) { return id; };
     var bar = opts.bar || null;
@@ -239,6 +243,34 @@
       '</div>';
     }
 
+    // Descripción del platillo con el botón «Escribir con IA»
+    function descField(s, it, k) {
+      if (!opts.describeUrl) return field(k + 'description', 'Descripción', it.description, { area: true, max: 400, opt: true, ph: W().desc });
+      var busy = descBusy === it.id, ids = 'data-sid="' + s.id + '" data-iid="' + it.id + '"', msg = descMsg[it.id];
+      return '<div><div class="mb-1.5 flex items-end justify-between gap-2"><label class="field-label mb-0!" for="me_' + (k + 'description').replace(/[^a-z0-9]/gi, '_') + '">Descripción <span class="font-normal text-zinc-400">(opcional)</span></label>' +
+        '<button type="button" data-act="describe" ' + ids + (busy || descBusy ? ' disabled' : '') + ' class="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-600/15 transition hover:bg-indigo-100 disabled:opacity-60 dark:bg-indigo-950/40 dark:text-indigo-300 dark:ring-indigo-400/20">' +
+          (busy ? '<span class="size-3.5 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600 dark:border-indigo-800 dark:border-t-indigo-300" aria-hidden="true"></span>Escribiendo…' : ic('sparkles', 'size-3.5') + (it.description ? 'Mejorar con IA' : 'Escribir con IA')) + '</button></div>' +
+        field(k + 'description', '', it.description, { area: true, max: 400, ph: W().desc }).replace(/<\/div>$/, '') +
+        (msg ? '<p class="hint ' + (msg.err ? 'text-red-600! dark:text-red-400!' : '') + '" role="status">' + esc(msg.text) + '</p>' : '') + '</div></div>';
+    }
+    async function describe(s, it) {
+      if (descBusy) return;
+      if ((it.name || '').trim().length < 2) { descMsg[it.id] = { err: true, text: 'Escribe primero el nombre del ' + W().item + '.' }; render(); return; }
+      descBusy = it.id; delete descMsg[it.id]; render();
+      try {
+        var r = await fetch(opts.describeUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ name: it.name, section: s.name, business: m.name, description: it.description, mode: m.mode }) });
+        var data = await r.json().catch(function () { return {}; });
+        if (r.status === 401) throw new Error('Tu sesión terminó. Recarga la página y vuelve a entrar.');
+        if (!r.ok || !data.description) throw new Error(data.error || 'No se pudo escribir la descripción. Intenta de nuevo.');
+        it.description = data.description; touch();
+        descMsg[it.id] = { text: 'Escrita con IA: revisa que coincida con tu ' + W().item + ' y cámbiala si hace falta. Se publica al tocar «' + W().save + '».' };
+      } catch (x) {
+        descMsg[it.id] = { err: true, text: x.message || 'No se pudo escribir la descripción. Intenta de nuevo.' };
+      } finally {
+        descBusy = null; render();
+      }
+    }
     function itemRow(s, it, i) {
       var open = openItem === it.id, p = it.variants.length ? (it.variants.length > 1 ? 'Desde ' + money(Math.min.apply(null, it.variants.map(function (v) { return num(v.price) || 0; })), m.currency) : money(it.variants[0].price, m.currency)) : money(it.price, m.currency);
       var ids = 'data-sid="' + s.id + '" data-iid="' + it.id + '"';
@@ -258,7 +290,7 @@
           '<div class="min-w-0 flex-1 space-y-3">' + field(k + 'name', 'Nombre', it.name, { max: 80, ph: W().ph }) +
           (it.variants.length ? '' : field(k + 'price', 'Precio', it.price, { mode: 'decimal', max: 12, ph: '95', cls: 'max-w-40' })) + '</div></div>' +
         (it.photo ? '<button type="button" data-act="rmphoto" data-slot="item:' + s.id + ':' + it.id + '" class="-mt-2 text-xs font-medium text-red-600 hover:underline dark:text-red-400">Quitar foto</button>' : '') +
-        field(k + 'description', 'Descripción', it.description, { area: true, max: 400, opt: true, ph: W().desc }) +
+        descField(s, it, k) +
         '<div><span class="field-label">Tamaños o variantes <span class="font-normal text-zinc-400">(opcional)</span></span>' +
           (it.variants.length ? '<ul class="space-y-2">' + it.variants.map(function (v, vi) {
             var vk = 'v.' + s.id + '.' + it.id + '.' + vi + '.';
@@ -531,6 +563,7 @@
       var si = s ? m.sections.indexOf(s) : -1, ii = it ? s.items.indexOf(it) : -1, focus = null;
       switch (a) {
         case 'save': return save();
+        case 'describe': describe(s, it); return;
         case 'excel-dl': excelMsg = ''; downloadExcel(); return;
         case 'import-cancel': pending = null; render(); return;
         case 'photo-cancel': if (photoAbort) photoAbort.abort(); photoAbort = null; photoBusy = false; photoMsg = ''; render(); return;

@@ -68,6 +68,7 @@ Route::middleware(AdminAuth::class)->group(function () use ($code, $id) {
     Route::patch('/api/qrs/{code}/menu/available', [QrController::class, 'menuAvailable'])->where('code', $code);
     Route::post('/api/qrs/{code}/menu/photo', [QrController::class, 'menuPhoto'])->where('code', $code);
     Route::post('/api/qrs/{code}/menu/from-photo', [QrController::class, 'menuFromPhoto'])->where('code', $code);
+    Route::post('/api/qrs/{code}/menu/describe', [QrController::class, 'menuDescribe'])->where('code', $code);
     Route::post('/api/qrs/{code}/file', [QrController::class, 'file'])->where('code', $code);
     Route::put('/api/qrs/{code}/wifi', [QrController::class, 'wifi'])->where('code', $code);
     Route::patch('/api/qrs/{code}', [QrController::class, 'update'])->where('code', $code);

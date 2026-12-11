@@ -61,7 +61,10 @@ Desde un teléfono **Android con Chrome** (usa Web NFC):
 4. **Excel**: exporta el menú, edítalo en Excel y vuelve a importarlo.
 5. **Cargar desde foto** (requiere `ANTHROPIC_API_KEY`): sube hasta 5 fotos del menú impreso. La IA arma un
    **borrador**; revísalo, corrige lo necesario y toca **Guardar menú**. Si no logra leer un precio lo deja vacío y te avisa.
-6. **Chat «¿Qué te recomiendo?»** (requiere `ANTHROPIC_API_KEY`): en la página del menú aparece un botón con el que
+6. **Escribir con IA** (requiere `ANTHROPIC_API_KEY`): abre un platillo, escribe su nombre y toca **Escribir con IA**
+   junto a la descripción (o **Mejorar con IA** si ya tiene una). Revisa el texto, sobre todo los ingredientes, y toca
+   **Guardar menú** para publicarlo.
+7. **Chat «¿Qué te recomiendo?»** (requiere `ANTHROPIC_API_KEY`): en la página del menú aparece un botón con el que
    tus comensales le preguntan a la IA qué pedir. Recomienda solo platillos de tu menú con sus precios, no recomienda
    los agotados y no toma pedidos. Se prende o apaga en el editor → **Apariencia** → «Chat de recomendaciones con IA».
    Mantén el menú al día (precios, agotados, descripciones): es lo único que la IA conoce.
@@ -117,7 +120,7 @@ Solo consulta datos; nunca cambia nada. Cada consulta queda en el Registro de ac
 2. Verás tus códigos. Según lo que te hayan permitido puedes:
    - cambiar el enlace, el archivo, la tarjeta, el Wi-Fi o el menú;
    - marcar platillos agotados;
-   - usar **Cargar desde foto** en el menú;
+   - usar **Cargar desde foto** y **Escribir con IA** en el menú;
    - prender o apagar el chat «¿Qué te recomiendo?» de tu menú;
    - ver tus estadísticas.
 3. Si el administrador lo permite, cambia tu contraseña desde tu cuenta.
@@ -132,7 +135,7 @@ Solo consulta datos; nunca cambia nada. Cada consulta queda en el Registro de ac
 | ¿Por qué no veo país o ciudad en las estadísticas? | El servidor no los conoce; se guardan día, hora, dispositivo, sistema y QR/NFC. |
 | ¿Por qué no cuenta mis escaneos de prueba? | No se cuentan las visitas desde el navegador con la sesión del panel abierta. |
 | Olvidé la contraseña del panel | Cámbiala en el `.env` del servidor; se cierran todas las sesiones. |
-| El Asistente o «Cargar desde foto» dicen que están apagados | Falta `ANTHROPIC_API_KEY` en `.env`. |
+| El Asistente, «Cargar desde foto» o «Escribir con IA» dicen que están apagados | Falta `ANTHROPIC_API_KEY` en `.env`. |
 | No aparece el botón «¿Qué te recomiendo?» en el menú | Falta `ANTHROPIC_API_KEY`, el menú no tiene platillos o el chat está apagado en *Apariencia*. |
 | El chat dice que ya contestó muchas preguntas hoy | Llegó al tope diario de ese menú (`MENU_CHAT_DAILY`, 200 por omisión). Se reinicia al día siguiente. |
 | No aparece «Grabar chip» | Web NFC solo funciona en Chrome para Android. |

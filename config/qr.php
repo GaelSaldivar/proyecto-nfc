@@ -30,6 +30,11 @@ return [
     'menu_chat_model' => env('MENU_CHAT_MODEL', 'claude-opus-5-5') ?: 'claude-opus-5-5',
     'menu_chat_daily' => max(1, (int) env('MENU_CHAT_DAILY', 200)),
 
+    // «Escribir con IA» en el editor del menú: propone la descripción de un platillo. Misma llave.
+    // MENU_DESCRIBE_DAILY = descripciones por código al día.
+    'menu_describe_model' => env('MENU_DESCRIBE_MODEL', 'claude-opus-5-5') ?: 'claude-opus-5-5',
+    'menu_describe_daily' => max(1, (int) env('MENU_DESCRIBE_DAILY', 100)),
+
     // true en tu computadora: permite http y relaja la comprobación de origen para localhost
     'local' => (bool) env('QR_LOCAL', false),
 

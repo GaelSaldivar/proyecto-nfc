@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Support\Activity;
 use App\Support\Menu;
+use App\Support\MenuDescribe;
 use App\Support\MenuFromPhoto;
 use App\Support\Qr;
 use App\Support\Report;
@@ -250,6 +251,14 @@ class QrController extends Controller
         $qr = Qr::row($code);
         if (!$qr) return Respond::error('No existe.', 404);
         return $reader->handle($req, $qr, 'admin');
+    }
+
+    /** «Escribir con IA»: propone la descripción de un platillo (no guarda nada) */
+    public function menuDescribe(Request $req, string $code, MenuDescribe $writer)
+    {
+        $qr = Qr::row($code);
+        if (!$qr) return Respond::error('No existe.', 404);
+        return $writer->handle($req, $qr, 'admin');
     }
 
     // ---------- archivo y Wi-Fi ----------

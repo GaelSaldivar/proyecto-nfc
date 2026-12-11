@@ -340,7 +340,7 @@ JS;
       var init = JSON.parse(document.getElementById(\'menu-init\').textContent);
       window.MenuEditor.mount(document.querySelector(\'[data-menu-editor]\'), {
         menu: init.menu, defaults: { name: \'\' }, saveUrl: \'' . $base . '/menu\', photoUrl: \'' . $base . '/menu/photo\', availUrl: \'' . $base . '/menu/disponible\',
-        fromPhotoUrl: \'' . $base . '/menu/from-photo\',
+        fromPhotoUrl: \'' . $base . '/menu/from-photo\', describeUrl: \'' . $base . '/menu/describe\',
         photoSrc: function (id) { return \'/m/\' + init.code + \'/\' + id; }, viewUrl: \'/r/\' + init.code, warnUnload: true,
       });
     })();
