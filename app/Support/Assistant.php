@@ -29,20 +29,21 @@ class Assistant
     }
 
     /**
-     * Valida la conversación que manda el panel: [{role: 'user'|'assistant', content: string}, …], terminando en el usuario.
+     * Valida la conversación que manda el navegador: [{role: 'user'|'assistant', content: string}, …], terminando en el usuario.
+     * La usan el Asistente del panel y el chat del menú público (con sus propios límites).
      *
      * @return array{messages?: array, error?: string}
      */
-    public static function validate(mixed $messages): array
+    public static function validate(mixed $messages, int $maxMessages = self::MAX_MESSAGES, int $maxChars = self::MAX_CHARS): array
     {
         if (!is_array($messages) || !array_is_list($messages) || !$messages) return ['error' => 'Escribe tu pregunta.'];
-        $messages = array_slice($messages, -self::MAX_MESSAGES);
+        $messages = array_slice($messages, -$maxMessages);
         $out = [];
         foreach ($messages as $m) {
             $role = is_array($m) ? ($m['role'] ?? null) : null;
             $text = is_array($m) && is_string($m['content'] ?? null) ? trim($m['content']) : '';
             if (!in_array($role, ['user', 'assistant'], true) || $text === '') return ['error' => 'La conversación no es válida.'];
-            if (mb_strlen($text) > self::MAX_CHARS) return ['error' => 'El mensaje es muy largo (máximo ' . self::MAX_CHARS . ' caracteres).'];
+            if (mb_strlen($text) > $maxChars) return ['error' => 'El mensaje es muy largo (máximo ' . $maxChars . ' caracteres).'];
             $out[] = ['role' => $role, 'content' => $text];
         }
         while ($out && $out[0]['role'] !== 'user') array_shift($out);   // la API pide que empiece el usuario

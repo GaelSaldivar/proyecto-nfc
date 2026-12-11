@@ -8,6 +8,7 @@ use App\Support\Crypto;
 use App\Support\Files;
 use App\Support\Limits;
 use App\Support\Menu;
+use App\Support\MenuChat;
 use App\Support\Qr;
 use App\Support\Report;
 use App\Support\Respond;
@@ -57,6 +58,15 @@ class PublicController extends Controller
         if ($qr->kind === 'menu' && ($menu = Menu::parse($qr->menu))) return Respond::html(MenuPage::render($menu, $c, $base), 200, $noRef);
         if ($qr->kind === 'wifi' && ($wifi = Wifi::parse($qr->wifi))) return Respond::html(WifiPage::render($wifi), 200, $noRef);
         return Respond::html(Pages::emptyQr($c));
+    }
+
+    /** POST /chat/<código>: el chat «¿Qué me recomiendas?» del menú público */
+    public function menuChat(Request $req, string $code, MenuChat $chat)
+    {
+        $qr = DB::selectOne('SELECT q.code, q.kind, q.active, q.menu, ' . Qr::PLAN_COLS . ' FROM qrs q LEFT JOIN plans p ON p.id = q.plan_id WHERE q.code = ?', [$code]);
+        $menu = $qr && $qr->kind === 'menu' ? Menu::parse($qr->menu) : null;
+        if (!$menu || !$qr->active || Billing::suspended($qr)) return Respond::error('Este menú no está disponible.', 404);
+        return $chat->handle($req, $qr, $menu);
     }
 
     /** Fotos del menú digital (el id es aleatorio y no se puede adivinar) */

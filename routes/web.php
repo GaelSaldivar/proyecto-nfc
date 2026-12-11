@@ -30,6 +30,7 @@ Route::get('/p/{code}/{photo}', [PublicController::class, 'cardImage'])->where([
 Route::get('/f/{code}/{name?}', [PublicController::class, 'file'])->where(['code' => $code, 'name' => '[^/]*']);
 Route::get('/reporte/{kind}/{id}/{month}/{sig}', [PublicController::class, 'report'])
     ->where(['kind' => 'c|k', 'id' => $code, 'month' => '\d{4}-\d{2}', 'sig' => '[A-Za-z0-9_-]{22}(?:\.pdf)?']);
+Route::post('/chat/{code}', [PublicController::class, 'menuChat'])->where('code', $code);   // chat de recomendaciones del menú
 Route::get('/robots.txt', [PublicController::class, 'robots']);
 Route::get('/.well-known/security.txt', [PublicController::class, 'securityTxt']);
 
