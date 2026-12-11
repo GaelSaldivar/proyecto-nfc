@@ -100,6 +100,7 @@ class Menu
                 'style' => $str('style') === 'carta' ? 'carta' : 'moderno',
                 'mode' => $str('mode') === 'catalogo' ? 'catalogo' : 'menu',
                 'currency' => $str('currency') === 'USD' ? 'USD' : 'MXN',
+                'chat' => $str('chat') === 'no' ? 'no' : 'si',   // chat «¿Qué me recomiendas?» en la página pública
                 'logo' => preg_match(self::PHOTO_RE, $str('logo')) ? $src['logo'] : null,
                 'cover' => preg_match(self::PHOTO_RE, $str('cover')) ? $src['cover'] : null,
                 'sections' => [],

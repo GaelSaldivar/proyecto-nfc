@@ -65,7 +65,7 @@
     if (!m) m = { name: (defaults && defaults.name) || '', sections: [{ id: uid(), name: (defaults && defaults.mode) === 'catalogo' ? 'Productos' : 'Platillos', description: '', items: [] }] };
     ['name', 'tagline', 'whatsapp', 'phone', 'address', 'hours', 'note'].forEach(function (k) { m[k] = m[k] || ''; });
     m.mode = m.mode || (defaults && defaults.mode) || 'menu';
-    m.color = m.color || '#b45309'; m.theme = m.theme || 'claro'; m.style = m.style || 'moderno'; m.layout = m.layout || 'lista'; m.currency = m.currency || 'MXN';
+    m.color = m.color || '#b45309'; m.theme = m.theme || 'claro'; m.style = m.style || 'moderno'; m.layout = m.layout || 'lista'; m.currency = m.currency || 'MXN'; m.chat = m.chat === 'no' ? 'no' : 'si';
     m.logo = m.logo || null; m.cover = m.cover || null;
     m.promos = (m.promos || []).map(function (p) { return { id: p.id || uid(), title: p.title || '', text: p.text || '', price: priceStr(p.price), days: (p.days || []).slice(), photo: p.photo || null }; });
     var wOf = function (w) { return w ? { days: (w.days || []).slice(), from: w.from || '', to: w.to || '' } : null; };
@@ -174,6 +174,8 @@
           '<div><span class="field-label">Moneda</span>' + seg('currency', m.currency, [['MXN', 'Pesos (MXN)'], ['USD', 'Dólares (USD)']]) + '</div>' +
           '<div><span class="field-label">Fondo</span>' + seg('theme', m.theme, [['claro', 'Claro'], ['oscuro', 'Oscuro']]) + '</div>' +
           '<div><span class="field-label">' + W().Items + '</span>' + seg('layout', m.layout, [['lista', 'Lista'], ['cuadricula', 'Cuadrícula']]) + '</div>' +
+          '<div class="sm:col-span-2"><span class="field-label">Chat de recomendaciones con IA</span>' + seg('chat', m.chat, [['si', 'Encendido'], ['no', 'Apagado']]) +
+            '<p class="hint">Botón «' + (m.mode === 'catalogo' ? '¿Te ayudo a elegir?' : '¿Qué te recomiendo?') + '» en tu página: tus clientes preguntan qué pedir y la IA les recomienda solo de tu ' + W().the + ', con tus precios. No toma pedidos.</p></div>' +
         '</div></section>';
     }
 

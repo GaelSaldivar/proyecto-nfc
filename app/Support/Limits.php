@@ -25,6 +25,7 @@ class Limits
         'MCP_LIMITER' => [60, 60],         // consultas al servidor MCP
         'ASSISTANT_LIMITER' => [20, 60],   // preguntas al Asistente del panel
         'MENU_AI_LIMITER' => [3, 60],      // lecturas de «Menú desde foto» por código (cada una llama a la IA)
+        'MENU_CHAT_LIMITER' => [8, 60],    // preguntas al chat del menú público por comensal (IP) y código
     ];
 
     public static function allow(string $name, string $key): bool

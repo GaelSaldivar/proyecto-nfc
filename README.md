@@ -61,6 +61,8 @@ El chip NFC guarda el mismo código con `/n/` (`…/n/abc123`): lleva al mismo d
   horarios por turno, promociones por día y platillos agotados.
 - Importar y exportar el menú en **Excel**.
 - **Cargar desde foto**: tomas una foto del menú impreso y la IA arma el borrador (ver [Funciones con IA](#funciones-con-ia)).
+- **Chat «¿Qué te recomiendo?»** en la página del menú: quien escanea le pregunta a la IA qué pedir y le recomienda
+  solo platillos de ese menú, con sus precios (ver [Funciones con IA](#chat-qué-te-recomiendo-en-el-menú-público)).
 
 **Negocios (clientes)**
 - Cada negocio con sus códigos, contacto y **reporte mensual** (página y PDF con enlace firmado).
@@ -107,6 +109,12 @@ Solo con usuario y contraseña. El sitio no envía correos.
 | Menú | Tarjeta | Wi-Fi |
 |---|---|---|
 | <img src="docs/capturas/publico-menu.png" alt="Menú digital en el teléfono" width="260"> | <img src="docs/capturas/publico-tarjeta.png" alt="Tarjeta digital en el teléfono" width="260"> | <img src="docs/capturas/publico-wifi.png" alt="Red Wi-Fi en el teléfono" width="260"> |
+
+### Chat «¿Qué te recomiendo?» del menú
+
+| Botón en el menú | Respuesta de la IA |
+|---|---|
+| <img src="docs/capturas/publico-menu-chat.png" alt="Botón «¿Qué te recomiendo?» en el menú" width="260"> | <img src="docs/capturas/publico-menu-chat-respuesta.png" alt="El chat recomienda platillos vegetarianos del menú" width="260"> |
 
 ### Clientes y reporte mensual
 
@@ -186,9 +194,10 @@ En tu computadora pon `QR_LOCAL=true` (permite entrar por `http://127.0.0.1`).
 | `QR_SESSION_SECRET` | Firma las sesiones y los enlaces de reporte y cifra las contraseñas de los clientes. Genéralo una vez con `php -r "echo bin2hex(random_bytes(32));"`. |
 | `QR_LOCAL` | `true` solo en tu computadora. |
 | `TRUSTED_PROXIES` | Solo si hay un proxy o balanceador delante del servidor (su IP). |
-| `ANTHROPIC_API_KEY` | Llave de Claude para el Asistente y «Cargar desde foto». Vacía, esas dos funciones quedan apagadas y lo demás funciona igual. |
-| `ASSISTANT_MODEL`, `MENU_PHOTO_MODEL` | Modelo de Claude de cada función (por omisión `claude-opus-5-5`). |
+| `ANTHROPIC_API_KEY` | Llave de Claude para el Asistente, «Cargar desde foto» y el chat del menú. Vacía, esas tres funciones quedan apagadas y lo demás funciona igual. |
+| `ASSISTANT_MODEL`, `MENU_PHOTO_MODEL`, `MENU_CHAT_MODEL` | Modelo de Claude de cada función (por omisión `claude-opus-5-5`). |
 | `MENU_PHOTO_DAILY` | Cuántas lecturas de «Cargar desde foto» se permiten al día (por omisión 10). |
+| `MENU_CHAT_DAILY` | Cuántas preguntas contesta el chat de **cada** menú al día, sumando a todos los comensales (por omisión 200). |
 | `MCP_SECRET` | Llave del servidor MCP (mínimo 32 caracteres). Vacía, el MCP está apagado. |
 
 Si cambias `QR_SESSION_SECRET` después, hay que generar contraseñas nuevas para los clientes desde el panel y volver
@@ -198,9 +207,9 @@ a mandar los enlaces de reporte. Si se te olvida la contraseña del panel, cámb
 
 ## Funciones con IA
 
-Las dos usan Claude a través del SDK oficial `anthropic-ai/sdk` y la misma llave `ANTHROPIC_API_KEY`
+Las tres usan Claude a través del SDK oficial `anthropic-ai/sdk` y la misma llave `ANTHROPIC_API_KEY`
 (se crea en [console.anthropic.com](https://console.anthropic.com) → Settings → API Keys). Cada uso se cobra en esa
-cuenta según los tokens que gaste. Sin llave, ambas avisan que están apagadas y el resto del sistema funciona igual.
+cuenta según los tokens que gaste. Sin llave, las tres quedan apagadas y el resto del sistema funciona igual.
 
 ### Cargar desde foto (menú)
 
@@ -223,6 +232,27 @@ servidor le pasa la pregunta a Claude, ejecuta las herramientas que pida y le de
 
 La conversación vive solo en la pestaña del navegador (no se guarda); cada herramienta que usa queda en el Registro de
 actividad como «Asistente · …». Límite: 20 preguntas por minuto.
+
+### Chat «¿Qué te recomiendo?» en el menú público
+
+Quien escanea el QR de un menú ve un botón flotante **«¿Qué te recomiendo?»** («¿Te ayudo a elegir?» en catálogos).
+Abre un chat donde pregunta con sus palabras («algo ligero», «soy vegetariano», «¿qué es lo más pedido?») o toca una
+de las sugerencias, y la IA le recomienda de 1 a 3 platillos **de ese menú**, con su nombre y precio exactos.
+
+- **Solo conoce el menú**: el servidor le manda a Claude el menú del código (secciones, platillos, precios, tamaños,
+  etiquetas, promociones de hoy y horario) y nada más. No tiene herramientas ni ve datos del cliente, contraseñas,
+  lecturas ni otros códigos.
+- **No inventa**: no recomienda platillos **agotados** ni secciones que no se sirven a esa hora; si preguntan por
+  alergias, pide confirmarlo con el mesero; si preguntan algo que no es del menú, lo declina con amabilidad.
+- **No toma pedidos**: solo recomienda; el pedido se hace con el personal como siempre.
+- **El dueño lo prende o apaga** en el editor del menú → *Apariencia* → «Chat de recomendaciones con IA»
+  (encendido por omisión). Sin llave, sin platillos o apagado, el botón no aparece.
+- La conversación vive solo en el teléfono del comensal (no se guarda) y la respuesta se muestra como texto plano.
+- **Límites**: 8 preguntas por minuto por comensal y código, y `MENU_CHAT_DAILY` preguntas al día por menú; al llegar
+  al tope le pide al comensal que pregunte al personal. Cada pregunta gasta pocos tokens (≈1 000 de entrada y
+  ≈300 de salida con un menú de 15 platillos).
+- Código: `app/Support/MenuChat.php` (reglas y contexto), `app/Views/MenuPage.php` (botón y ventana) y la ruta pública
+  `POST /chat/{código}` (`PublicController::menuChat`). Solo acepta peticiones desde la misma página (`Origin`).
 
 ## Asistente MCP (consultas con tus palabras)
 
@@ -272,7 +302,7 @@ La llave es como una contraseña: guárdala en un gestor de contraseñas, nunca 
 
 - Panel con usuario + contraseña; 5 intentos fallidos bloquean esa conexión 15 minutos. Sesiones en la base
   (solo se guarda el hash), 14 días como máximo y se cierran tras 7 días sin uso; se pueden cerrar desde «Sesiones activas».
-- Límites por minuto en inicio de sesión, subidas, fotos, cambios, MCP, Asistente y lecturas con IA.
+- Límites por minuto en inicio de sesión, subidas, fotos, cambios, MCP, Asistente, lecturas con IA y chat del menú.
 - CSP estricta con nonce, cookies `__Host-` HttpOnly + Secure + SameSite=Lax, CSRF por `Origin`, la API del panel
   solo acepta JSON (salvo las subidas de archivos), archivos revisados por su contenido real (máx. 20 MB) y servidos aislados.
 - Contraseñas de clientes cifradas (AES-GCM) o con hash (PBKDF2); ninguna queda legible en la base.
@@ -284,8 +314,8 @@ La llave es como una contraseña: guárdala en un gestor de contraseñas, nunca 
 php artisan test
 ```
 
-Hay pruebas del inicio de sesión, el MCP, el Asistente, «Cargar desde foto» (panel y cuenta del cliente) y la
-limpieza de borradores del menú. La IA se sustituye por respuestas fijas, así que no gastan tokens ni necesitan llave.
+Hay pruebas del inicio de sesión, el MCP, el Asistente, «Cargar desde foto» (panel y cuenta del cliente), el chat
+«¿Qué te recomiendo?» del menú y la limpieza de borradores del menú. La IA se sustituye por respuestas fijas, así que no gastan tokens ni necesitan llave.
 
 ## Publicar en un servidor
 

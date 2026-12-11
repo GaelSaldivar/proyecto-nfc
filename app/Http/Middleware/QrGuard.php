@@ -55,7 +55,7 @@ class QrGuard
         $isPublicRead = preg_match('#^/(r|n|m|v|p|f|reporte)/#', $p);
         if ($isPublicRead) return null;
 
-        $api = str_starts_with($p, '/api/');
+        $api = str_starts_with($p, '/api/') || str_starts_with($p, '/chat/');   // responden JSON
         // CSRF: tiene que venir de esta misma página
         $origin = $req->headers->get('Origin');
         $site = $req->headers->get('Sec-Fetch-Site');

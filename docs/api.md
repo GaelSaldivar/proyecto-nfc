@@ -18,6 +18,7 @@ Todas las rutas están en `routes/web.php` (menos `/mcp`, en `routes/ai.php`). T
 | GET | `/p/{code}/{photo}` | `cardImage` | Foto o portada de la tarjeta |
 | GET | `/f/{code}/{name?}` | `file` | Archivo del código (imágenes en documento aislado, PDF en el visor) |
 | GET | `/reporte/{c\|k}/{id}/{YYYY-MM}/{firma}[.pdf]` | `report` | Reporte mensual firmado de un código (`c`) o de un cliente (`k`) |
+| POST | `/chat/{code}` | `menuChat` | Chat «¿Qué te recomiendo?» del menú (IA). Recibe `{"messages":[{"role":"user","content":"…"}]}` (máx. 12 mensajes de 1000 caracteres) y devuelve `{"reply":"…"}`. Solo desde la misma página (`Origin`); 404 si el código no es un menú activo, 503 si el chat está apagado, 429 al pasar el límite por minuto o el diario |
 | GET | `/robots.txt`, `/.well-known/security.txt` | | No indexar; contacto de seguridad |
 
 ## 2. Acceso de clientes
@@ -128,4 +129,5 @@ Herramientas (solo lectura): `enlace_reporte_cliente` e `inventario`. Ver [READM
 | 404 | Código o recurso inexistente |
 | 409 | Conflicto: código o usuario de cliente ya en uso, o borrar un pago que no es el último del plan |
 | 413 / 415 | Archivo demasiado grande / tipo no permitido |
-| 429 | Límite por minuto o bloqueo por intentos |
+| 429 | Límite por minuto o bloqueo por intentos (o tope diario de una función con IA) |
+| 502 / 503 | La IA no contestó / la función con IA está apagada (sin `ANTHROPIC_API_KEY` o desactivada) |

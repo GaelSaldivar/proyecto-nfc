@@ -25,6 +25,11 @@ return [
     'menu_photo_model' => env('MENU_PHOTO_MODEL', 'claude-opus-5-5') ?: 'claude-opus-5-5',
     'menu_photo_daily' => max(1, (int) env('MENU_PHOTO_DAILY', 10)),
 
+    // Chat de recomendaciones del menú público («¿Qué me recomiendas?»): la misma llave ANTHROPIC_API_KEY.
+    // MENU_CHAT_DAILY = preguntas por código al día, entre todos los comensales (cada pregunta cuesta).
+    'menu_chat_model' => env('MENU_CHAT_MODEL', 'claude-opus-5-5') ?: 'claude-opus-5-5',
+    'menu_chat_daily' => max(1, (int) env('MENU_CHAT_DAILY', 200)),
+
     // true en tu computadora: permite http y relaja la comprobación de origen para localhost
     'local' => (bool) env('QR_LOCAL', false),
 

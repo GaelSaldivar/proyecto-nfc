@@ -4,6 +4,7 @@ namespace App\Views;
 
 use App\Support\Card;
 use App\Support\Menu;
+use App\Support\MenuChat;
 use App\Support\Util;
 
 /** Página pública del menú digital o catálogo: estilos «Moderno» (fotos grandes) y «Carta» (letra elegante). */
@@ -584,6 +585,84 @@ JS;
     public static function render(array $m, string $code, string $base): string
     {
         $m += ['color' => '#b45309', 'name' => '', 'sections' => []];
-        return ($m['style'] ?? 'moderno') === 'carta' ? self::carta($m, $code, $base) : self::moderno($m, $code, $base);
+        $html = ($m['style'] ?? 'moderno') === 'carta' ? self::carta($m, $code, $base) : self::moderno($m, $code, $base);
+        if (MenuChat::enabled() && MenuChat::onFor($m) && Menu::itemCount($m) > 0) {
+            $end = strrpos($html, '</body></html>');
+            if ($end !== false) $html = substr($html, 0, $end) . self::chat($m, $code) . substr($html, $end);
+        }
+        return $html;
+    }
+
+    /**
+     * Chat «¿Qué te recomiendo?»: botón flotante y ventana de conversación (ver MenuChat).
+     * Las respuestas se pintan como texto (textContent), nunca como HTML.
+     */
+    private static function chat(array $m, string $code): string
+    {
+        $cat = ($m['mode'] ?? 'menu') === 'catalogo';
+        $title = $cat ? '¿Te ayudo a elegir?' : '¿Qué te recomiendo?';
+        $hello = $cat ? '¡Hola! Cuéntame qué buscas y te ayudo a elegir del catálogo.' : '¡Hola! Cuéntame qué se te antoja y te ayudo a elegir del menú.';
+        $chips = $cat ? ['¿Qué me recomiendas?', 'Lo más vendido', 'Algo para regalar', 'Lo más económico']
+            : ['¿Qué me recomiendas?', '¿Qué es lo más pedido?', 'Algo ligero', 'Opciones vegetarianas', 'Algo para compartir'];
+        $staff = $cat ? 'el personal' : 'el mesero';
+        $chipsHtml = implode('', array_map(fn ($c) => '<button type="button" data-chat-chip class="shrink-0 rounded-full bg-(--sf2) px-3.5 py-2 text-[13.5px] font-medium ring-1 ring-(--ln) transition active:scale-95">' . self::e($c) . '</button>', $chips));
+        $sparkles = Html::cicon('sparkles');
+
+        return '<div aria-hidden="true" class="h-24"></div>
+<button type="button" data-chat-open class="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex items-center gap-2 rounded-full bg-(--c) py-3 pr-5 pl-4 text-[15px] font-semibold text-white shadow-xl shadow-black/25 transition active:scale-95">' . $sparkles . $title . '</button>
+<dialog data-chat aria-label="' . $title . '" class="m-auto mb-0 h-[88dvh] max-h-[720px] w-full max-w-lg overflow-hidden rounded-t-[2rem] bg-(--sf) p-0 text-(--tx) shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm sm:mb-auto sm:h-[80dvh] sm:rounded-[2rem]">
+  <div class="flex h-full flex-col">
+    <div class="flex shrink-0 items-center gap-3 border-b border-(--ln) px-5 py-4">
+      <span class="grid size-10 shrink-0 place-items-center rounded-full bg-(--c) text-white">' . $sparkles . '</span>
+      <div class="min-w-0 flex-1"><p class="leading-tight font-semibold">' . $title . '</p><p class="truncate text-[13px] text-(--mu)">Asistente con IA · solo conoce ' . ($cat ? 'este catálogo' : 'este menú') . '</p></div>
+      <button type="button" data-chat-close aria-label="Cerrar" class="grid size-10 shrink-0 place-items-center rounded-full bg-(--sf2)">' . self::CLOSE . '</button>
+    </div>
+    <div data-chat-log aria-live="polite" class="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+      <p class="w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-(--sf2) px-4 py-2.5 text-[15px] leading-relaxed">' . $hello . '</p>
+    </div>
+    <div data-chat-chips class="flex shrink-0 gap-2 overflow-x-auto px-4 pb-3">' . $chipsHtml . '</div>
+    <form data-chat-form class="flex shrink-0 items-end gap-2 border-t border-(--ln) px-4 pt-3">
+      <textarea data-chat-input rows="1" maxlength="300" placeholder="Escribe tu pregunta…" aria-label="Tu pregunta" class="max-h-28 min-h-11 flex-1 resize-none rounded-2xl bg-(--sf2) px-4 py-2.5 text-[15px] outline-none focus:ring-2 focus:ring-(--c)"></textarea>
+      <button type="submit" data-chat-send aria-label="Enviar" class="grid size-11 shrink-0 place-items-center rounded-full bg-(--c) text-white transition active:scale-95 disabled:opacity-40">' . Html::cicon('send') . '</button>
+    </form>
+    <p class="shrink-0 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-center text-[11.5px] text-(--mu)">Lo contesta una IA y puede equivocarse. Confirma precios y alergias con ' . $staff . '.</p>
+  </div>
+</dialog>
+<script>
+(function () {
+  var code = ' . json_encode($code) . ', dlg = document.querySelector("[data-chat]"), log = dlg.querySelector("[data-chat-log]"), form = dlg.querySelector("[data-chat-form]");
+  var input = dlg.querySelector("[data-chat-input]"), send = dlg.querySelector("[data-chat-send]"), chips = dlg.querySelector("[data-chat-chips]");
+  var history = [], busy = false;
+  function bubble(text, who) {
+    var p = document.createElement("p");
+    p.className = who === "user" ? "ml-auto w-fit max-w-[85%] rounded-2xl rounded-tr-md bg-(--c) px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-line text-white"
+      : who === "error" ? "w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-red-500/10 px-4 py-2.5 text-[14px] text-red-600"
+      : "w-fit max-w-[85%] rounded-2xl rounded-tl-md bg-(--sf2) px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-line";
+    p.textContent = text; log.appendChild(p); log.scrollTop = log.scrollHeight; return p;
+  }
+  async function ask(text) {
+    text = text.trim(); if (!text || busy) return;
+    busy = true; send.disabled = true; chips.hidden = true; input.value = ""; input.style.height = "";
+    bubble(text, "user"); history.push({ role: "user", content: text });
+    var wait = bubble("Pensando…", "bot"); wait.classList.add("animate-pulse", "text-(--mu)");
+    try {
+      var r = await fetch("/chat/" + encodeURIComponent(code), { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify({ messages: history.slice(-12) }) });
+      var j = await r.json().catch(function () { return {}; });
+      wait.remove();
+      if (r.ok && j.reply) { bubble(j.reply, "bot"); history.push({ role: "assistant", content: j.reply }); }
+      else { history.pop(); bubble(j.error || "No pude contestar. Intenta de nuevo.", "error"); }
+    } catch (e) { wait.remove(); history.pop(); bubble("Sin conexión. Revisa tu internet e intenta de nuevo.", "error"); }
+    busy = false; send.disabled = false;
+  }
+  document.querySelector("[data-chat-open]").addEventListener("click", function () { dlg.showModal(); input.focus(); });
+  dlg.querySelector("[data-chat-close]").addEventListener("click", function () { dlg.close(); });
+  dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+  form.addEventListener("submit", function (e) { e.preventDefault(); ask(input.value); });
+  input.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(input.value); } });
+  input.addEventListener("input", function () { input.style.height = ""; input.style.height = Math.min(input.scrollHeight, 112) + "px"; });
+  chips.querySelectorAll("[data-chat-chip]").forEach(function (b) { b.addEventListener("click", function () { ask(b.textContent); }); });
+})();
+</script>
+';
     }
 }
